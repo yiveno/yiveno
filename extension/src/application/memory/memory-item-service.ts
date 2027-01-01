@@ -503,7 +503,7 @@ export class MemoryItemService {
   }
 
   /**
-   * 手动摘录标题编辑：写 titleSource=user、更新 updatedAt，并 force 重排 embedding。
+   * 摘录（网页划重点 / 手动摘录）标题编辑：写 clues.title + titleSource=user、更新 updatedAt，并 force 重排 embedding。
    */
   async updateTitle(id: string, title: string): Promise<MemoryItem | null> {
     const updated = await this.repository.updateTitle(id, title)
@@ -511,7 +511,7 @@ export class MemoryItemService {
       return null
     }
     scheduleAsyncMemoryEmbedding(updated.id, { force: true })
-    logger.info('Memory', '手动摘录标题已更新（user 锁定）', {
+    logger.info('Memory', '摘录标题已更新（user 锁定）', {
       itemId: updated.id,
       titlePreview: updated.clues.title?.slice(0, 48)
     })

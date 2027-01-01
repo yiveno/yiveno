@@ -638,7 +638,7 @@ const excerptSource = computed(() => {
   return current ? resolveTextExcerptSource(current) : null
 })
 
-/** 手动摘录：正式标题仅 llm/user；derived/缺省显示生成中占位。划词保持 pageTitle。 */
+/** 手动摘录：正式标题仅 llm/user；derived/缺省显示生成中占位。 */
 const isManualExcerpt = computed(() => excerptSource.value?.kind === 'manual')
 
 /** 手动摘录标题仍待生成（derived / 缺省 titleSource）。 */
@@ -651,7 +651,8 @@ const isManualTitlePending = computed(() => {
  * 标题行可见文案：
  * - 手动 + 正式来源 → clues.title
  * - 手动 + 待生成 → 空（模板用占位文案，禁露派生截断）
- * - 划词 → pageTitle
+ * - 网页划重点 + 正式来源（user/llm）且 clues.title 非空 → clues.title
+ * - 网页划重点未自定义 → pageTitle（不动 payload.pageTitle 原文证据）
  */
 const excerptHeaderTitle = computed(() => {
   const current = excerpt.value
@@ -664,6 +665,12 @@ const excerptHeaderTitle = computed(() => {
     }
     return ''
   }
+  if (isFormalExcerptTitleSource(current.clues.titleSource)) {
+    const formalTitle = current.clues.title?.trim()
+    if (formalTitle) {
+      return formalTitle
+    }
+  }
   return current.payload.pageTitle.trim()
 })
 
@@ -674,7 +681,7 @@ const titleError = ref('')
 const titleEditInputId = 'detail-excerpt-title-edit'
 
 function beginEditExcerptTitle(): void {
-  if (!isManualExcerpt.value || titleSaving.value) {
+  if (!excerpt.value || titleSaving.value) {
     return
   }
   // 待生成时编辑框从空开始，不预填派生截断
@@ -710,7 +717,7 @@ async function saveEditExcerptTitle(): Promise<void> {
     cancelEditExcerptTitle()
     return
   }
-  if (next === (current.clues.title?.trim() ?? '')) {
+  if (next === excerptHeaderTitle.value) {
     cancelEditExcerptTitle()
     return
   }
@@ -1012,12 +1019,12 @@ onBeforeUnmount(() => {
             class="detail-header-title-row"
             :class="{ 'detail-content--returning': deleteReturning }"
           >
-            <template v-if="viewState === 'ready' && isManualExcerpt">
+            <template v-if="viewState === 'ready' && excerpt">
               <AppInlineEditable
                 class="detail-title ui-page-title detail-title-inline"
                 :class="{ 'detail-title--pending': isManualTitlePending && !titleEditing }"
                 :display-value="isManualTitlePending ? '' : excerptHeaderTitle"
-                :placeholder="t('detail_excerpt_title_generating')"
+                :placeholder="isManualTitlePending ? t('detail_excerpt_title_generating') : ''"
                 :is-placeholder="isManualTitlePending"
                 :editing="titleEditing"
                 :draft="titleDraft"
@@ -1060,7 +1067,7 @@ onBeforeUnmount(() => {
               :class="{ 'detail-title-actions--shredding': shredActive }"
             >
               <AppMicroConfirm
-                v-if="viewState === 'ready' && isManualExcerpt"
+                v-if="viewState === 'ready' && excerpt"
                 mode="slot"
                 channel="detail:rename-title"
                 size="16px"

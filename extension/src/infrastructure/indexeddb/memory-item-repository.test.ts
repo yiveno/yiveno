@@ -1386,4 +1386,59 @@ describe('memory-item-repository', () => {
       expect(dup.item.id).toBe(newer.id)
     })
   })
+
+  describe('updateTitle · 全划重点放开与书签只读边界', () => {
+    it('网页划重点更新 clues.title + titleSource=user，不动 payload.pageTitle 等原文证据', async () => {
+      const { item } = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: '网页划重点正文证据，保存标题时不得修改。',
+          sourceUrl: 'https://example.com/article',
+          pageTitle: '原始网页标题证据'
+        },
+        captureEntry: 'selection_toolbar',
+        now: () => '2026-07-22T06:00:00.000Z'
+      })
+
+      const updated = await memoryItemRepository.updateTitle(item.id, '  用户自定义划重点标题  ')
+      expect(updated).not.toBeNull()
+      expect(updated?.type).toBe('text_excerpt')
+      if (!updated || updated.type !== 'text_excerpt') {
+        throw new Error('expected text_excerpt')
+      }
+      expect(updated.clues.title).toBe('用户自定义划重点标题')
+      expect(updated.clues.titleSource).toBe('user')
+      expect(updated.payload.pageTitle).toBe('原始网页标题证据')
+      expect(updated.payload.selectedText).toBe('网页划重点正文证据，保存标题时不得修改。')
+      expect(updated.payload.sourceUrl).toBe('https://example.com/article')
+    })
+
+    it('手动摘录仍支持 updateTitle，书签原网页标题保持只读返回 null', async () => {
+      const { item: manual } = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: '手动录入正文',
+          pageTitle: ''
+        },
+        captureEntry: 'manual',
+        now: () => '2026-07-22T06:00:00.000Z'
+      })
+      const manualUpdated = await memoryItemRepository.updateTitle(manual.id, '手动标题新值')
+      expect(manualUpdated?.clues.title).toBe('手动标题新值')
+      expect(manualUpdated?.clues.titleSource).toBe('user')
+
+      const bookmark = await memoryItemRepository.createBookmark({
+        payload: {
+          title: '书签原网页标题',
+          url: 'https://yiveno.com/docs'
+        },
+        now: () => '2026-07-22T06:00:00.000Z'
+      })
+      const bookmarkUpdated = await memoryItemRepository.updateTitle(
+        bookmark.id,
+        '尝试篡改书签标题'
+      )
+      expect(bookmarkUpdated).toBeNull()
+      const reloaded = await memoryItemRepository.getById(bookmark.id)
+      expect(reloaded?.type === 'bookmark' && reloaded.payload.title).toBe('书签原网页标题')
+    })
+  })
 })

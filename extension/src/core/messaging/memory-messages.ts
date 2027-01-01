@@ -132,7 +132,7 @@ const updateMemoryNotePayloadSchema = z.object({
   note: z.string().trim().min(1).max(5000)
 })
 
-/** Detail：更新手动摘录正式标题（写入 clues.title + titleSource=user）。 */
+/** Detail：更新摘录（网页划重点 / 手动摘录）正式标题（写入 clues.title + titleSource=user；不动原文证据）。 */
 const updateMemoryTitlePayloadSchema = z.object({
   id: z.uuid(),
   /** 非空标题；空串由 UI 拒绝，不落库。上限与手动录入一致（80）。 */
@@ -353,7 +353,7 @@ export type UpdateMemoryNoteMessage = {
   payload: z.infer<typeof updateMemoryNotePayloadSchema>
 }
 
-/** 更新手动摘录 clues.title（锁定 titleSource=user；更新 updatedAt）。 */
+/** 更新摘录（网页划重点 / 手动摘录）clues.title（锁定 titleSource=user；更新 updatedAt）。 */
 export type UpdateMemoryTitleMessage = {
   scope: BackgroundMessageScope
   type: 'UPDATE_MEMORY_TITLE'

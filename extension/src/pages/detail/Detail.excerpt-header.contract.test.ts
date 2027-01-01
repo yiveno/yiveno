@@ -9,12 +9,13 @@ import { describe, expect, it } from 'vitest'
 const vue = readFileSync(resolve(import.meta.dirname, 'Detail.vue'), 'utf8')
 
 describe('Detail 摘录页头改版契约', () => {
-  it('页头大标题走 excerptHeaderTitle / 生成中占位；手动标题走共享内联编辑', () => {
+  it('页头大标题走 excerptHeaderTitle / 生成中占位；所有划重点标题统一走共享内联编辑', () => {
     expect(vue).toContain('showExcerptPageHeader')
     expect(vue).toContain('excerptHeaderTitle')
     expect(vue).toContain("t('detail_excerpt_title_generating')")
     expect(vue).toContain('AppInlineEditable')
-    expect(vue).toMatch(/v-if="viewState === 'ready' && isManualExcerpt"/)
+    expect(vue).toMatch(/v-if="viewState === 'ready' && excerpt"/)
+    expect(vue).not.toMatch(/v-if="viewState === 'ready' && isManualExcerpt"/)
     expect(vue).toContain('beginEditExcerptTitle')
     expect(vue).toContain('saveEditExcerptTitle')
     expect(vue).toContain('cancelEditExcerptTitle')
