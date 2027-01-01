@@ -3,6 +3,9 @@ import type { HighlightAnchor } from '@/core/capture/highlight-anchor'
 /**
  * 在页面上下文执行：提取选区及前后少量上下文 + 原位锚点（v1）。
  * 必须自包含，不可引用外部运行时变量（供 chrome.scripting.executeScript 序列化）。
+ *
+ * 历史 contextBefore/After：取与锚点同一次 Range 规范化遍历的全文，按 start/end 切至多 80 字符。
+ * 禁止对 commonAncestor.textContent / selectedText 做整串 indexOf（长段落跨节点 / 空白差异会静默丢上下文）。
  */
 export function extractSelectionContextOnPage(): {
   selectedText: string
@@ -71,18 +74,17 @@ export function extractSelectionContextOnPage(): {
     return xpath.length <= maxAnchorXPathLength ? xpath : null
   }
 
-  const extractAnchor = (): HighlightAnchor | undefined => {
+  /**
+   * 与锚点同算法的规范化全文遍历；产出 fullText + 选区 [start,end)。
+   * 锚点组装失败时仍用该结果切上下文，禁止回退 indexOf。
+   */
+  const walkNormalizedSelection = (): { fullText: string; start: number; end: number } | null => {
     if (range.collapsed) {
-      return undefined
-    }
-    const startContainerPath = buildXPath(range.startContainer)
-    const endContainerPath = buildXPath(range.endContainer)
-    if (!startContainerPath || !endContainerPath) {
-      return undefined
+      return null
     }
     const root = document.body ?? document.documentElement
     if (!root) {
-      return undefined
+      return null
     }
     const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
     const blockTags = new Set([
@@ -227,7 +229,7 @@ export function extractSelectionContextOnPage(): {
 
     walk(root)
     if (startPos < 0 || endPos < 0 || endPos < startPos) {
-      return undefined
+      return null
     }
     let fullText = parts.join('')
     if (fullText.endsWith(' ')) {
@@ -241,45 +243,54 @@ export function extractSelectionContextOnPage(): {
     while (end > start && fullText[end - 1] === ' ') {
       end -= 1
     }
-    const exact = fullText.slice(start, end).slice(0, maxAnchorExactLength)
-    if (!exact) {
-      return undefined
+    if (start >= end) {
+      return null
     }
-    const prefix = fullText.slice(Math.max(0, start - maxAnchorContextLength), start)
-    const suffix = fullText.slice(end, Math.min(fullText.length, end + maxAnchorContextLength))
-    return {
-      normVersion: 1,
-      quote: { exact, prefix, suffix },
-      position: { start, end },
-      xpath: {
-        startContainer: startContainerPath,
-        startOffset: Math.max(0, Math.trunc(range.startOffset)),
-        endContainer: endContainerPath,
-        endOffset: Math.max(0, Math.trunc(range.endOffset))
+    return { fullText, start, end }
+  }
+
+  const walked = walkNormalizedSelection()
+
+  let contextBefore: string | undefined
+  let contextAfter: string | undefined
+  if (walked) {
+    const before = walked.fullText
+      .slice(Math.max(0, walked.start - maxContextLength), walked.start)
+      .trim()
+    const after = walked.fullText
+      .slice(walked.end, Math.min(walked.fullText.length, walked.end + maxContextLength))
+      .trim()
+    contextBefore = before || undefined
+    contextAfter = after || undefined
+  }
+
+  let anchor: HighlightAnchor | undefined
+  if (walked) {
+    const startContainerPath = buildXPath(range.startContainer)
+    const endContainerPath = buildXPath(range.endContainer)
+    const exact = walked.fullText.slice(walked.start, walked.end).slice(0, maxAnchorExactLength)
+    if (startContainerPath && endContainerPath && exact) {
+      const prefix = walked.fullText.slice(
+        Math.max(0, walked.start - maxAnchorContextLength),
+        walked.start
+      )
+      const suffix = walked.fullText.slice(
+        walked.end,
+        Math.min(walked.fullText.length, walked.end + maxAnchorContextLength)
+      )
+      anchor = {
+        normVersion: 1,
+        quote: { exact, prefix, suffix },
+        position: { start: walked.start, end: walked.end },
+        xpath: {
+          startContainer: startContainerPath,
+          startOffset: Math.max(0, Math.trunc(range.startOffset)),
+          endContainer: endContainerPath,
+          endOffset: Math.max(0, Math.trunc(range.endOffset))
+        }
       }
     }
   }
-
-  const anchor = extractAnchor()
-  const container = range.commonAncestorContainer
-  const fullText = container.textContent ?? ''
-  const selectedIndex = fullText.indexOf(selectedText)
-  if (selectedIndex === -1) {
-    return {
-      selectedText,
-      ...(anchor ? { anchor } : {})
-    }
-  }
-
-  const contextBefore = fullText
-    .slice(Math.max(0, selectedIndex - maxContextLength), selectedIndex)
-    .trim()
-  const contextAfter = fullText
-    .slice(
-      selectedIndex + selectedText.length,
-      selectedIndex + selectedText.length + maxContextLength
-    )
-    .trim()
 
   return {
     selectedText,

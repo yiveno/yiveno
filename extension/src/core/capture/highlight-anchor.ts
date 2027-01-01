@@ -7,9 +7,9 @@
  * - **不实现**原位跳转 UI、**不实现**重定位算法、**不承诺**找回原位（Q13 裁决 A）。
  *
  * 与历史字段 `contextBefore` / `contextAfter` 的边界：
- * - 历史 `contextBefore` / `contextAfter` 为按 Range 边界向前后遍历文本节点取得的
- *   前后至多 80 字符未规范化切片，语义、作用域与规范化规则均不同于 W3C Selector；
- *   不可假设二者等价于 `anchor.quote.prefix` / `anchor.quote.suffix`。
+ * - 历史 `contextBefore` / `contextAfter` 为选区前后至多 80 字符切片：页内自包含路径与锚点
+ *   同一次规范化全文 Range 遍历按起止切；core `extractRichSelection` 按 Range 边界文本节点遍历切。
+ *   语义、作用域与 `anchor.quote.prefix` / `suffix`（各 ≤64）均不同，不可假设等价。
  * - 历史字段保留以兼容存量 Recall 与旧读取路径；新原位锚点以 `payload.anchor` 为权威。
  *
  * ============================================================================
