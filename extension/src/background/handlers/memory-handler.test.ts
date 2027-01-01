@@ -600,17 +600,10 @@ describe('memory-handler', () => {
     }
   })
 
-  it('handleListMemoryItems all=true：单遍全量且 total=items.length，不做 count', async () => {
-    const items = [
-      (await import('@/core/memory/create-memory-item')).createBookmarkMemoryItem({
-        ownerId: '11111111-1111-4111-8111-111111111111',
-        sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
-        payload: { title: 'A', url: 'https://all.example.com/a' }
-      })
-    ]
-    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive').mockResolvedValue(items)
+  it('handleListMemoryItems 已下线 all=true：传入未知字段 all 仍走分页且不调 listAllActive', async () => {
+    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive').mockResolvedValue([])
     const listSpy = vi.spyOn(memoryItemService, 'list').mockResolvedValue([])
-    const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(999)
+    const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(42)
     try {
       const response = await handleListMemoryItems({
         type: 'bookmark',
@@ -623,16 +616,18 @@ describe('memory-handler', () => {
       if (!response.ok || !('items' in response)) {
         return
       }
-      expect(response.items).toEqual(items)
-      expect(response.total).toBe(items.length)
-      expect(listAllSpy).toHaveBeenCalledWith(
+      expect(response.items).toEqual([])
+      expect(response.total).toBe(42)
+      expect(listAllSpy).not.toHaveBeenCalled()
+      expect(listSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'bookmark',
+          limit: 10,
+          offset: 50,
           sort: 'oldest'
         })
       )
-      expect(listSpy).not.toHaveBeenCalled()
-      expect(countSpy).not.toHaveBeenCalled()
+      expect(countSpy).toHaveBeenCalledWith('bookmark', undefined)
     } finally {
       listAllSpy.mockRestore()
       listSpy.mockRestore()
@@ -694,7 +689,6 @@ describe('memory-handler', () => {
 
     const listSpy = vi.spyOn(memoryItemService, 'list').mockResolvedValue([stored])
     const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(1)
-    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive').mockResolvedValue([stored])
     const searchMod = await import('@/application/vault/vault-keyword-search')
     const searchSpy = vi
       .spyOn(searchMod, 'searchVaultByOmniboxKeyword')
@@ -711,13 +705,6 @@ describe('memory-handler', () => {
           selectedText: 'body with vector',
           sourceUrl: 'https://strip.example.com/a'
         })
-      }
-
-      const all = await handleListMemoryItems({ all: true })
-      expect(all.ok).toBe(true)
-      if (all.ok && 'items' in all) {
-        expect(all.items[0]?.clues.embedding).toBeUndefined()
-        expect(all.total).toBe(1)
       }
 
       const searched = await handleSearchVaultItems({
@@ -738,31 +725,23 @@ describe('memory-handler', () => {
     } finally {
       listSpy.mockRestore()
       countSpy.mockRestore()
-      listAllSpy.mockRestore()
       searchSpy.mockRestore()
     }
   })
 
-  it('handleListMemoryItems all=true：带 query、空集 total=0、抛错 MEMORY_OPERATION_FAILED', async () => {
-    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive')
-
-    listAllSpy.mockResolvedValueOnce([])
-    const empty = await handleListMemoryItems({ all: true, query: 'none' })
-    expect(empty.ok).toBe(true)
-    if (empty.ok && 'items' in empty) {
-      expect(empty.items).toEqual([])
-      expect(empty.total).toBe(0)
+  it('handleListMemoryItems 分页查询抛错返回 MEMORY_OPERATION_FAILED', async () => {
+    const listSpy = vi.spyOn(memoryItemService, 'list').mockRejectedValueOnce(new Error('idb boom'))
+    const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValueOnce(0)
+    try {
+      const failed = await handleListMemoryItems({ limit: 10 })
+      expect(failed.ok).toBe(false)
+      if (!failed.ok) {
+        expect(failed.errorCode).toBe('MEMORY_OPERATION_FAILED')
+      }
+    } finally {
+      listSpy.mockRestore()
+      countSpy.mockRestore()
     }
-    expect(listAllSpy).toHaveBeenCalledWith(expect.objectContaining({ query: 'none' }))
-
-    listAllSpy.mockRejectedValueOnce(new Error('idb boom'))
-    const failed = await handleListMemoryItems({ all: true })
-    expect(failed.ok).toBe(false)
-    if (!failed.ok) {
-      expect(failed.errorCode).toBe('MEMORY_OPERATION_FAILED')
-    }
-
-    listAllSpy.mockRestore()
   })
 
   it('handleListAutoExtractIndex：只返回 auto_extract 且有 sourceUrl 的最小条目', async () => {
