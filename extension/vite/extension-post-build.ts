@@ -12,6 +12,7 @@ import { resolve } from 'node:path'
 import { resolveOutDir, SRC_DIR } from './constants'
 import { buildContentScriptIifes, CONTENT_SCRIPT_ENTRIES } from './content-scripts-iife'
 import { isContentScriptPath, pathInvalidatesContentScript } from './extension-post-build-paths'
+import { formatLocalHms } from './format-local-hms'
 
 const require = createRequire(import.meta.url)
 const { finalizeExtensionDist, syncExtensionPublicAssets } =
@@ -59,6 +60,7 @@ function schedulePublicAssetSync(reason: string): void {
     console.log(`[extension-post-build] 同步 public 资产（${reason}）`)
     syncExtensionPublicAssets()
     const outDirName = resolveOutDir().split(/[/\\]/).pop() ?? 'dist'
+    console.log(`[extension-post-build] dist已更新 ${formatLocalHms()}`)
     console.log(
       `[extension-post-build] _locales 已同步到 ${outDirName}/ → chrome://extensions 刷新本扩展后生效（MV3 无热替换）`
     )
@@ -205,6 +207,8 @@ export function extensionPostBuildPlugin(): Plugin {
         console.log(
           `[extension-post-build] 收尾耗时 content=${contentMs}ms finalize=${finalizeMs}ms total=${Date.now() - closeStarted}ms`
         )
+        // 每次构建都打本地时间，便于对照 watch 日志判断 dist 是否最新
+        console.log(`[extension-post-build] dist已更新 ${formatLocalHms()}`)
         // MV3 无真 HMR：watch 重建后需在 chrome://extensions 点刷新（或重新加载 unpacked）
         if (isWatchBuild) {
           const outDirName = resolveOutDir().split(/[/\\]/).pop() ?? 'dist'
