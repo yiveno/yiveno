@@ -2282,9 +2282,6 @@
   "settings_content_extract_beyond_scan_cap_status": {
     "message": "Large collection detected: older highlights are still included in summary updates."
   },
-  "vault_extracted_badge": {
-    "message": "Summarized"
-  },
   "settings_link_sweep_toggle": {
     "message": "Check saved links weekly"
   },

@@ -6,8 +6,6 @@ export type BookmarkVaultRowMemoContext = {
   detailExportSelectionRevision: number
   exportSelected: boolean
   showUnsyncedFlags: boolean
-  /** 已提炼徽标详情 href；无则 null。 */
-  extractedHref?: string | null
   /** 搜索高亮词项序列化键；空查询为 ''。 */
   highlightTermsKey?: string
   /** 树 roving tabindex（0|-1）；焦点迁移时须重绘。 */
@@ -15,7 +13,7 @@ export type BookmarkVaultRowMemoContext = {
 }
 
 /**
- * 书签树行 v-memo 依赖（16 项）。
+ * 书签树行 v-memo 依赖（15 项）。
  * 缺项会导致展开/附注/标题/高亮词项/树焦点等变更时行跳过更新。
  */
 export function buildBookmarkVaultRowMemoDeps(
@@ -36,7 +34,6 @@ export function buildBookmarkVaultRowMemoDeps(
     ctx.detailExportSelectionRevision,
     ctx.exportSelected,
     ctx.showUnsyncedFlags,
-    ctx.extractedHref ?? null,
     ctx.highlightTermsKey ?? '',
     ctx.treeTabIndex ?? -1
   ]

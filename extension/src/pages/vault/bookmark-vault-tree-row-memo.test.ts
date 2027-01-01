@@ -75,7 +75,7 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     const row = baseBookmarkRow()
     const a = buildBookmarkVaultRowMemoDeps(row, baseCtx)
     const b = buildBookmarkVaultRowMemoDeps(row, baseCtx)
-    expect(a).toHaveLength(16)
+    expect(a).toHaveLength(15)
     expect(a).toEqual(b)
   })
 

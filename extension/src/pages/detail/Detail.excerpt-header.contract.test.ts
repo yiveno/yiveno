@@ -46,9 +46,13 @@ describe('Detail 摘录页头改版契约', () => {
     expect(excerptReady).not.toMatch(/keywords|entities|summary|阅读时长|word count/i)
   })
 
-  it('页头标题可换行；删除居右；二级行无打开痕迹', () => {
+  it('页头标题单行截断省略号不换行；title保留全文；删除居右不被挤压；二级行无打开痕迹', () => {
     expect(vue).toContain('detail-title-actions')
-    expect(vue).toContain('overflow-wrap: anywhere')
+    expect(vue).toMatch(
+      /\.detail-header-title-row\s+\.detail-title\s*\{[\s\S]*?max-width:\s*100%[\s\S]*?white-space:\s*nowrap[\s\S]*?overflow:\s*hidden[\s\S]*?text-overflow:\s*ellipsis/
+    )
+    expect(vue).not.toContain(':wrap-display="true"')
+    expect(vue).toMatch(/\.detail-title-actions\s*\{[\s\S]*?flex-shrink:\s*0/)
     expect(vue).toContain('text-box-trim: none')
     expect(vue).not.toContain('excerptOpenTraceLabel')
     expect(vue).toContain('createdAtLabels')

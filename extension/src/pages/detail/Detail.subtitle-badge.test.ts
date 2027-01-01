@@ -15,9 +15,11 @@ describe('Detail 页头二级信息 / 徽章契约', () => {
     expect(source).not.toContain('detail-subtitle--slot')
   })
 
-  it('提炼徽章仅有数据时出现在二级信息行，不预留空槽', () => {
-    expect(source).toContain('showExtractedBadge')
+  it('已提炼徽标已下线，Detail 不再渲染该徽标或空槽', () => {
     expect(source).toContain('detail-header-meta')
+    expect(source).not.toContain('showExtractedBadge')
+    expect(source).not.toContain('vault_extracted_badge')
+    expect(source).not.toContain('detail-extracted-badge')
     expect(source).not.toContain('detail-extracted-badge-slot')
     expect(source).not.toContain('reserveExtractedBadgeSlot')
   })

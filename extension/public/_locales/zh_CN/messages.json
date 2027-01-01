@@ -2281,9 +2281,6 @@
   "settings_content_extract_beyond_scan_cap_status": {
     "message": "条目较多：较早的划重点也会继续纳入摘要更新。"
   },
-  "vault_extracted_badge": {
-    "message": "已提炼"
-  },
   "settings_link_sweep_toggle": {
     "message": "每周检查已存链接"
   },

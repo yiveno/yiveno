@@ -36,10 +36,7 @@ import {
   resolveDetailCaptureKindLabelKey
 } from '@/pages/detail/detail-excerpt-header-meta'
 import type { MemoryCloudSyncContext } from '@/pages/shared/use-memory-cloud-sync-context'
-import {
-  resolveAutoExtractEntryForUrl,
-  type AutoExtractIndexEntry
-} from '@/pages/vault/vault-auto-extract-index'
+import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
 import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import type { AppIconName } from '@/ui/icons/icon-paths'
@@ -409,27 +406,6 @@ function isDetailExportSelected(id: string): boolean {
   return props.selectedDetailExportIds.has(id)
 }
 
-function excerptExtractHref(row: ExcerptVaultListRow): string | null {
-  if (row.isAutoExtract) {
-    return null
-  }
-  const index = props.autoExtractIndex
-  if (!index) {
-    return null
-  }
-  const entry = resolveAutoExtractEntryForUrl(index, row.sourceUrl)
-  if (!entry || entry.id === row.id) {
-    return null
-  }
-  return entry.href
-}
-
-function openExtractDetail(event: Event, href: string): void {
-  event.preventDefault()
-  event.stopPropagation()
-  window.open(href, '_blank', 'noopener,noreferrer')
-}
-
 /** 平铺书签标题链：入库项记 openCount；chromeOnly 只开链不记账。 */
 function handleBookmarkTitleLinkClick(row: ExcerptVaultListRow): void {
   if (row.kind !== 'bookmark' || !row.sourceUrl || row.chromeOnly) {
@@ -495,7 +471,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     props.detailExportMode,
     // 只跟本行选中布尔：全局 revision 会逼全部可见行重绘 → RO 改缓存 → 滚动爆闪
     isDetailExportSelected(row.id),
-    excerptExtractHref(row),
     highlightTermsMemoKey.value
   ]
 }
@@ -652,35 +627,7 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
                       if (row.kind === 'bookmark') handleBookmarkTitleLinkAuxclick(event, row)
                     }
                   "
-                >
-                  <template
-                    v-if="row.kind === 'bookmark' && excerptExtractHref(row)"
-                    #titleTrailing
-                  >
-                    <button
-                      type="button"
-                      class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
-                      :title="t('vault_extracted_badge')"
-                      :aria-label="t('vault_extracted_badge')"
-                      @click="openExtractDetail($event, excerptExtractHref(row)!)"
-                    >
-                      <AppIcon name="sparkles" size="14px" />
-                      {{ t('vault_extracted_badge') }}
-                    </button>
-                  </template>
-                </TypeCard>
-              </template>
-              <template v-if="row.kind === 'text_excerpt' && excerptExtractHref(row)" #badge>
-                <button
-                  type="button"
-                  class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
-                  :title="t('vault_extracted_badge')"
-                  :aria-label="t('vault_extracted_badge')"
-                  @click="openExtractDetail($event, excerptExtractHref(row)!)"
-                >
-                  <AppIcon name="sparkles" size="14px" />
-                  {{ t('vault_extracted_badge') }}
-                </button>
+                />
               </template>
               <template v-if="row.kind === 'text_excerpt'" #actions>
                 <button

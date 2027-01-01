@@ -26,7 +26,6 @@ import { resolveBookmarkVaultTreeArrowKey } from '@/pages/vault/bookmark-vault-t
 import { buildBookmarkVaultRowMemoDeps } from '@/pages/vault/bookmark-vault-tree-row-memo'
 import BookmarkVaultTreeRow from '@/pages/vault/BookmarkVaultTreeRow.vue'
 import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
-import { resolveAutoExtractEntryForUrl } from '@/pages/vault/vault-auto-extract-index'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
 import { useBookmarkOgPreviewVirtualList } from '@/pages/vault/use-bookmark-og-preview-virtual-list'
 import AppScrollJump from '@/ui/AppScrollJump.vue'
@@ -352,13 +351,6 @@ watch(
 
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
-function bookmarkExtractHref(row: (typeof renderedRows.value)[number]): string | null {
-  if (row.kind !== 'bookmark' || !props.autoExtractIndex) {
-    return null
-  }
-  return resolveAutoExtractEntryForUrl(props.autoExtractIndex, row.url)?.href ?? null
-}
-
 const highlightTermsMemoKey = computed(() => (props.highlightTerms ?? []).join('\0'))
 
 function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[] {
@@ -371,7 +363,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     detailExportSelectionRevision: props.detailExportSelectionRevision ?? 0,
     exportSelected,
     showUnsyncedFlags: props.showUnsyncedFlags === true,
-    extractedHref: bookmarkExtractHref(row),
     highlightTermsKey: highlightTermsMemoKey.value,
     treeTabIndex: treeRowTabIndex(row.chromeId)
   })
@@ -406,7 +397,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
                 : false
             "
             :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
-            :extracted-detail-href="bookmarkExtractHref(row)"
             :highlight-terms="highlightTerms"
             :tree-tab-index="treeRowTabIndex(row.chromeId)"
             :data-tree-chrome-id="row.chromeId"

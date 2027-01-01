@@ -1570,7 +1570,6 @@ export const MESSAGE_KEYS = [
   'vault_export_selected',
   'vault_export_selected_hint',
   'vault_export_success',
-  'vault_extracted_badge',
   'vault_filter_all',
   'vault_folder_unnamed',
   'vault_highlight_note_count_many',

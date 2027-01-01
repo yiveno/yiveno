@@ -30,8 +30,6 @@ const props = withDefaults(
     detailExportSelectionDisabled?: boolean
     /** 为 true 时点书签行切换 detail export 选中 */
     showDetailExportSelection?: boolean
-    /** 已提炼摘要详情页 href；有则显示徽标 */
-    extractedDetailHref?: string | null | undefined
     /** 搜索高亮词项；空则不高亮 */
     highlightTerms?: readonly string[]
     /** bkog 预览 ObjectURL；无则 favicon 托盘 */
@@ -130,16 +128,6 @@ function handleToggleFolder() {
     return
   }
   emit('toggleFolder', props.row.chromeId, props.row.depth)
-}
-
-function openExtractDetail(event: Event): void {
-  event.preventDefault()
-  event.stopPropagation()
-  const href = props.extractedDetailHref
-  if (!href) {
-    return
-  }
-  window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 /** 标题链点击：只记 openCount，不触发卡主激活（原生 a 开原页）。 */
@@ -304,17 +292,6 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
             <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
               t('vault_hover_label_note')
             }}</span>
-            <button
-              v-if="extractedDetailHref"
-              type="button"
-              class="lib-item-flag lib-item-flag--button ui-focus-ring--radius-2px"
-              :title="t('vault_extracted_badge')"
-              :aria-label="t('vault_extracted_badge')"
-              @click="openExtractDetail"
-            >
-              <AppIcon name="sparkles" size="14px" />
-              {{ t('vault_extracted_badge') }}
-            </button>
           </template>
         </TypeCard>
       </template>

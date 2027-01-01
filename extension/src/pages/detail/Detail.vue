@@ -88,8 +88,7 @@ import ExcerptMarkdownView from '@/pages/detail/excerpt-markdown/ExcerptMarkdown
 import ExcerptPlainView from '@/pages/detail/excerpt-markdown/ExcerptPlainView.vue'
 import {
   buildAutoExtractUrlIndex,
-  resolveAutoExtractEntryForUrl,
-  type AutoExtractIndexEntry
+  resolveAutoExtractEntryForUrl
 } from '@/pages/vault/vault-auto-extract-index'
 
 defineOptions({ name: 'DetailPage' })
@@ -134,7 +133,6 @@ const noteClientCap = computed(() =>
   bookmark.value ? BOOKMARK_NOTE_CLIENT_MAX : EXCERPT_NOTE_CLIENT_MAX
 )
 
-const autoExtractEntry = ref<AutoExtractIndexEntry | null>(null)
 /** 书签同 URL 自动提炼摘录（书签自身无 clues.summary 时兜底提供正文摘要）。 */
 const bookmarkAutoExtractItem = ref<TextExcerptMemoryItem | null>(null)
 /** 书签来源文件夹路径（来自 Chrome 书签树索引；缺省不占位）。 */
@@ -177,15 +175,6 @@ const bookmarkDisplayUrl = computed(() => {
     return ''
   }
   return formatBookmarkDisplayUrl(current.payload.url)
-})
-
-const showExtractedBadge = computed(() => {
-  const current = excerpt.value
-  if (!current || current.payload.origin === 'auto_extract') {
-    return false
-  }
-  const entry = autoExtractEntry.value
-  return Boolean(entry && entry.id !== current.id)
 })
 
 /** 正文是否按 Markdown 排版（显示层；不改 selectedText）。 */
@@ -632,7 +621,6 @@ async function loadDetail() {
     if (response.item.type === 'bookmark') {
       // 进书签详情本身不记 openCount；点「打开原文」才记
       viewState.value = 'ready'
-      autoExtractEntry.value = null
       void refreshBookmarkContext(response.item)
     } else if (response.item.type === 'text_excerpt') {
       viewState.value = 'ready'
@@ -640,7 +628,6 @@ async function loadDetail() {
       bookmarkFolderPath.value = []
       sameSiteBookmarks.value = []
       bookmarkAutoExtractItem.value = null
-      void refreshDetailAutoExtractBadge(response.item)
       void refreshCloudSyncContext()
       void refreshDeleteNotesSnapshot(response.item.id)
       void recordMemoryOpen({ id: response.item.id }).catch(() => {
@@ -649,29 +636,10 @@ async function loadDetail() {
     } else {
       // 未知类型才 wrong_type
       viewState.value = 'wrong_type'
-      autoExtractEntry.value = null
     }
   } catch {
     viewState.value = 'error'
     errorMessage.value = t('detail_load_failed')
-  }
-}
-
-async function refreshDetailAutoExtractBadge(current: TextExcerptMemoryItem): Promise<void> {
-  if (current.payload.origin === 'auto_extract' || !current.payload.sourceUrl) {
-    autoExtractEntry.value = null
-    return
-  }
-  try {
-    const response = await listAutoExtractIndex()
-    if (!response.ok || !('entries' in response)) {
-      autoExtractEntry.value = null
-      return
-    }
-    const index = buildAutoExtractUrlIndex(response.entries, chrome.runtime.getURL('detail.html'))
-    autoExtractEntry.value = resolveAutoExtractEntryForUrl(index, current.payload.sourceUrl)
-  } catch {
-    autoExtractEntry.value = null
   }
 }
 
@@ -788,14 +756,6 @@ async function saveEditExcerptTitle(): Promise<void> {
   } finally {
     titleSaving.value = false
   }
-}
-
-function openExtractDetail(): void {
-  const href = autoExtractEntry.value?.href
-  if (!href) {
-    return
-  }
-  window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 const deleteConfirmBody = computed(() => t('detail_delete_confirm'))
@@ -1073,7 +1033,6 @@ onBeforeUnmount(() => {
                 :saving="titleSaving"
                 :error="titleError"
                 :maxlength="MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH"
-                :wrap-display="true"
                 :aria-label="t('detail_edit_excerpt_title')"
                 :display-title="
                   !isManualTitlePending && excerptHeaderTitle
@@ -1193,17 +1152,6 @@ onBeforeUnmount(() => {
               :title="excerptSourceDisplay.label"
               >{{ excerptSourceDisplay.label }}</span
             >
-            <button
-              v-if="showExtractedBadge"
-              type="button"
-              class="detail-header-meta__item detail-extracted-badge"
-              :title="t('vault_extracted_badge')"
-              :aria-label="t('vault_extracted_badge')"
-              @click="openExtractDetail"
-            >
-              <AppIcon name="sparkles" size="12px" />
-              {{ t('vault_extracted_badge') }}
-            </button>
             <MemoryCloudSyncIcon
               v-if="excerptCloudSyncState"
               class="detail-header-meta__sync"
@@ -1885,7 +1833,7 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-lg);
 }
 
-/* 摘录页头：标题可换行；编辑/删除同尺并排居右 */
+/* 摘录页头：标题单行截断；编辑/删除同尺并排居右 */
 .detail-header-title-row {
   display: flex;
   align-items: flex-start;
@@ -1897,6 +1845,7 @@ onBeforeUnmount(() => {
 .detail-header-title-row .detail-title {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 
   /* 与「标题生成中…」同行高零跳 */
   min-height: calc(var(--text-title) * var(--leading-snug));
@@ -1904,10 +1853,10 @@ onBeforeUnmount(() => {
   font-size: var(--text-title);
   line-height: var(--leading-snug);
 
-  /* 自然换行；禁 overflow 裁首字（叠 ui-page-title text-box-trim 会吃左侧字形） */
-  white-space: normal;
-  overflow: visible;
-  overflow-wrap: anywhere;
+  /* 单行截断省略号；title 属性保留全文；text-box-trim 置 none 防裁首字 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-box-trim: none;
   text-box-edge: auto;
 }
@@ -1931,6 +1880,8 @@ onBeforeUnmount(() => {
 
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
+  overflow: visible;
 }
 
 .detail-title-actions {
@@ -2358,32 +2309,6 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-.detail-header-meta .detail-extracted-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  margin: 0;
-  padding: 0;
-  border: none;
-  font: inherit;
-  font-size: inherit;
-  font-weight: var(--font-weight-semibold);
-  line-height: inherit;
-  color: var(--asset-highlight);
-  background: transparent;
-  cursor: pointer;
-}
-
-.detail-header-meta .detail-extracted-badge:hover {
-  text-decoration: underline;
-}
-
-/* 可点徽章无选中态 → 补系统焦点环（非「焦点即选中」豁免面） */
-.detail-header-meta .detail-extracted-badge:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .detail-excerpt-mode__icon {
   display: inline-flex;
   align-items: center;
@@ -2775,8 +2700,7 @@ onBeforeUnmount(() => {
   color: var(--asset-highlight-meta-muted);
 }
 
-.detail-reading--excerpt .detail-header-meta__link,
-.detail-reading--excerpt .detail-header-meta .detail-extracted-badge {
+.detail-reading--excerpt .detail-header-meta__link {
   color: var(--asset-highlight);
 }
 
