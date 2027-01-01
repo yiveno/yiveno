@@ -72,6 +72,10 @@ const props = withDefaults(
     memoryOwnerId?: string | null
     /** 划重点 Tab 空态「导入划重点」按钮。 */
     showImportHighlightsCta?: boolean
+    /** 列表上下文键（tab / query 变化时中止置底续载）。 */
+    listResetKey?: string
+    /** 复用既有分页通道的异步续页回调（供置底循环加载）。 */
+    loadMorePage?: (() => Promise<void> | void) | undefined
   }>(),
   {
     listAriaLabel: '',
@@ -79,7 +83,9 @@ const props = withDefaults(
     loadingMoreExcerptsError: '',
     cloudSyncContext: null,
     memoryOwnerId: null,
-    showImportHighlightsCta: false
+    showImportHighlightsCta: false,
+    listResetKey: '',
+    loadMorePage: undefined
   }
 )
 
@@ -536,6 +542,9 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
           :highlight-terms="highlightTerms"
           :cloud-sync-context="cloudSyncContext"
           :memory-owner-id="memoryOwnerId"
+          :total-count="result.total"
+          :list-reset-key="listResetKey"
+          :load-more-page="loadMorePage"
           @activate="(event, row) => emit('activate', event, row)"
           @request-delete="row => emit('requestDelete', row)"
           @open-bookmark="payload => emit('openBookmark', payload)"

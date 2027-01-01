@@ -79,6 +79,12 @@ const props = withDefaults(
     highlightTerms?: readonly string[]
     /** 条目云同步水位 + runtime；null 不渲染云朵。 */
     cloudSyncContext?: MemoryCloudSyncContext | null
+    /** 列表全集总数（已知正整数时供置底续载展示 已加载/总数；未知传 null）。 */
+    totalCount?: number | null
+    /** 列表视图上下文键（tab / query 变化时中止置底续载）。 */
+    listResetKey?: string
+    /** 置底续载复用的异步分页回调（与 loadMore 同通道）。 */
+    loadMorePage?: (() => Promise<void> | void) | undefined
   }>(),
   {
     hasMore: false,
@@ -88,7 +94,10 @@ const props = withDefaults(
     announceItemType: false,
     listAriaLabel: '',
     highlightTerms: () => [],
-    cloudSyncContext: null
+    cloudSyncContext: null,
+    totalCount: null,
+    listResetKey: '',
+    loadMorePage: undefined
   }
 )
 
@@ -734,7 +743,16 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
         </p>
       </div>
       <!-- 须在滚动容器内：scroll-state / 命名 timeline 只命中子孙 -->
-      <AppScrollJump :target="scrollContainerRef" />
+      <AppScrollJump
+        :target="scrollContainerRef"
+        :has-more="hasMore"
+        :loaded-count="rows.length"
+        :total-count="totalCount ?? null"
+        :loading-more="loadingMore"
+        :load-more-error="loadingMoreError"
+        :reset-key="listResetKey"
+        :load-more-page="loadMorePage"
+      />
     </div>
   </div>
 </template>

@@ -192,4 +192,182 @@ describe('AppScrollJump.vue', () => {
     expect(css).toMatch(/scroll-state\(scrollable:\s*top\)/)
     expect(css).toMatch(/scroll-state\(scrollable:\s*bottom\)/)
   })
+
+  it('分页置底：hasMore=true 时禁用置底钮（icon 保留）、显示进度、全载完再滚底', async () => {
+    const { resetAppToastStateForTests, useAppToast } = await import('@/ui/use-app-toast')
+    resetAppToastStateForTests()
+    const toast = useAppToast()
+
+    let currentScrollHeight = 1000
+    const el = document.createElement('div')
+    el.scrollTo = vi.fn() as HTMLElement['scrollTo']
+    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => 0, set: () => {} })
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 200 })
+    Object.defineProperty(el, 'scrollHeight', {
+      configurable: true,
+      get: () => currentScrollHeight
+    })
+
+    const hasMore = ref(true)
+    const loadedCount = ref(200)
+    const totalCount = ref<number | null>(600)
+    const loadingMore = ref(false)
+    let releaseFirstPage!: () => void
+    const firstPageGate = new Promise<void>(done => {
+      releaseFirstPage = done
+    })
+    const loadMorePage = vi.fn(async () => {
+      loadingMore.value = true
+      if (loadedCount.value === 200) {
+        await firstPageGate
+      }
+      loadedCount.value += 200
+      currentScrollHeight += 1000
+      if (loadedCount.value >= 600) {
+        hasMore.value = false
+      }
+      loadingMore.value = false
+    })
+
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppScrollJump, {
+            target: el,
+            hasMore: hasMore.value,
+            loadedCount: loadedCount.value,
+            totalCount: totalCount.value,
+            loadingMore: loadingMore.value,
+            loadMorePage
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    const bottomBtn = root.querySelector<HTMLButtonElement>(
+      '[data-testid="app-scroll-jump-bottom"]'
+    )
+    expect(bottomBtn).toBeTruthy()
+    bottomBtn!.click()
+    await nextTick()
+
+    // 续载中：禁用态 + icon 不消失 + 进度 toast 出现 + 尚未滚底
+    expect(bottomBtn!.disabled).toBe(true)
+    expect(bottomBtn!.getAttribute('aria-busy')).toBe('true')
+    expect(bottomBtn!.querySelector('svg')).toBeTruthy()
+    expect(toast.toasts.value[0]?.tone).toBe('progress')
+    expect(el.scrollTo).not.toHaveBeenCalled()
+
+    releaseFirstPage()
+    await new Promise(done => setTimeout(done, 30))
+    await nextTick()
+
+    expect(loadMorePage).toHaveBeenCalledTimes(2)
+    expect(bottomBtn!.disabled).toBe(false)
+    expect(toast.toasts.value).toHaveLength(0)
+    expect(el.scrollTo).toHaveBeenCalledTimes(1)
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 3000, behavior: expect.any(String) })
+    )
+    resetAppToastStateForTests()
+  })
+
+  it('分页置底：用户滚轮中断续载，不抢滚动位置', async () => {
+    const { resetAppToastStateForTests, useAppToast } = await import('@/ui/use-app-toast')
+    resetAppToastStateForTests()
+    const toast = useAppToast()
+
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const hasMore = ref(true)
+    const loadedCount = ref(200)
+    let releasePage!: () => void
+    const loadMorePage = vi.fn(
+      () =>
+        new Promise<void>(done => {
+          releasePage = () => {
+            loadedCount.value += 200
+            done()
+          }
+        })
+    )
+
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppScrollJump, {
+            target: el,
+            hasMore: hasMore.value,
+            loadedCount: loadedCount.value,
+            totalCount: 1000,
+            loadMorePage
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
+    await nextTick()
+
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))
+    releasePage()
+    await new Promise(done => setTimeout(done, 20))
+    await nextTick()
+
+    expect(loadMorePage).toHaveBeenCalledTimes(1)
+    expect(el.scrollTo).not.toHaveBeenCalled()
+    expect(toast.toasts.value).toHaveLength(0)
+    resetAppToastStateForTests()
+  })
+
+  it('分页置底：续载失败诚实提示 error 并停在当前底部', async () => {
+    const { resetAppToastStateForTests, useAppToast } = await import('@/ui/use-app-toast')
+    resetAppToastStateForTests()
+    const toast = useAppToast()
+
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
+    const hasMore = ref(true)
+    const loadMoreError = ref('')
+    const loadMorePage = vi.fn(async () => {
+      loadMoreError.value = 'Network failed'
+    })
+
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppScrollJump, {
+            target: el,
+            hasMore: hasMore.value,
+            loadedCount: 200,
+            totalCount: 1000,
+            loadMoreError: loadMoreError.value,
+            loadMorePage
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
+    await new Promise(done => setTimeout(done, 20))
+    await nextTick()
+
+    expect(toast.toasts.value[0]?.tone).toBe('error')
+    expect(toast.toasts.value[0]?.message).toBe('Network failed')
+    expect(el.scrollTo).toHaveBeenCalledTimes(1)
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 1000, behavior: expect.any(String) })
+    )
+    resetAppToastStateForTests()
+  })
 })

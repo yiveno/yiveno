@@ -288,4 +288,138 @@ describe('app-scroll-jump', () => {
       ).toBe(0)
     })
   })
+
+  describe('formatScrollJumpBottomProgress', () => {
+    it('分母已知正整数时返回 counted 且单调不回退、不超过 total', async () => {
+      const { formatScrollJumpBottomProgress } = await import('@/ui/app-scroll-jump')
+      expect(formatScrollJumpBottomProgress(200, 1558, 0)).toEqual({
+        mode: 'counted',
+        loaded: 200,
+        total: 1558
+      })
+      expect(formatScrollJumpBottomProgress(150, 1558, 400)).toEqual({
+        mode: 'counted',
+        loaded: 400,
+        total: 1558
+      })
+      expect(formatScrollJumpBottomProgress(1700, 1558, 400)).toEqual({
+        mode: 'counted',
+        loaded: 1558,
+        total: 1558
+      })
+    })
+
+    it('分母未知 / null / <=0 时返回 indeterminate（不编造数字）', async () => {
+      const { formatScrollJumpBottomProgress } = await import('@/ui/app-scroll-jump')
+      expect(formatScrollJumpBottomProgress(200, null)).toEqual({ mode: 'indeterminate' })
+      expect(formatScrollJumpBottomProgress(200, undefined)).toEqual({ mode: 'indeterminate' })
+      expect(formatScrollJumpBottomProgress(200, 0)).toEqual({ mode: 'indeterminate' })
+      expect(formatScrollJumpBottomProgress(200, -10)).toEqual({ mode: 'indeterminate' })
+      expect(formatScrollJumpBottomProgress(undefined, 1558)).toEqual({ mode: 'indeterminate' })
+    })
+  })
+
+  describe('isUserScrollAbortKey', () => {
+    it('滚动按键返回 true，非滚动键返回 false', async () => {
+      const { isUserScrollAbortKey } = await import('@/ui/app-scroll-jump')
+      for (const key of ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']) {
+        expect(isUserScrollAbortKey(key)).toBe(true)
+      }
+      for (const key of ['Enter', 'Escape', 'a', 'Tab']) {
+        expect(isUserScrollAbortKey(key)).toBe(false)
+      }
+    })
+  })
+
+  describe('runPaginatedJumpToBottom', () => {
+    it('循环续载剩余页直至 hasMore=false 并单调上报进度', async () => {
+      const { runPaginatedJumpToBottom } = await import('@/ui/app-scroll-jump')
+      const controller = new AbortController()
+      let loaded = 200
+      const total = 650
+      const progressEvents: unknown[] = []
+
+      const outcome = await runPaginatedJumpToBottom({
+        signal: controller.signal,
+        hasMore: () => loaded < total,
+        loadNextPage: async () => {
+          loaded = Math.min(total, loaded + 200)
+        },
+        getLoadedCount: () => loaded,
+        getTotalCount: () => total,
+        onProgress: progress => progressEvents.push(progress)
+      })
+
+      expect(outcome).toBe('completed')
+      expect(loaded).toBe(650)
+      expect(progressEvents).toEqual([
+        { mode: 'counted', loaded: 200, total: 650 },
+        { mode: 'counted', loaded: 400, total: 650 },
+        { mode: 'counted', loaded: 600, total: 650 },
+        { mode: 'counted', loaded: 650, total: 650 }
+      ])
+    })
+
+    it('signal 中止时立刻退出循环返回 aborted', async () => {
+      const { runPaginatedJumpToBottom } = await import('@/ui/app-scroll-jump')
+      const controller = new AbortController()
+      let calls = 0
+      let loaded = 200
+
+      const outcome = await runPaginatedJumpToBottom({
+        signal: controller.signal,
+        hasMore: () => loaded < 2000,
+        loadNextPage: async () => {
+          calls += 1
+          loaded += 200
+          if (calls === 2) {
+            controller.abort()
+          }
+        },
+        getLoadedCount: () => loaded,
+        getTotalCount: () => 2000
+      })
+
+      expect(outcome).toBe('aborted')
+      expect(calls).toBe(2)
+    })
+
+    it('续载报错或返回错误文案时返回 failed', async () => {
+      const { runPaginatedJumpToBottom } = await import('@/ui/app-scroll-jump')
+      const controller = new AbortController()
+      let error = ''
+
+      const outcome = await runPaginatedJumpToBottom({
+        signal: controller.signal,
+        hasMore: () => true,
+        loadNextPage: async () => {
+          error = 'network error'
+        },
+        getLoadedCount: () => 200,
+        getTotalCount: () => 1000,
+        getLoadError: () => error
+      })
+
+      expect(outcome).toBe('failed')
+    })
+
+    it('已加载条数停滞且 hasMore 仍为 true 时防死循环返回 failed', async () => {
+      const { runPaginatedJumpToBottom } = await import('@/ui/app-scroll-jump')
+      const controller = new AbortController()
+      let calls = 0
+
+      const outcome = await runPaginatedJumpToBottom({
+        signal: controller.signal,
+        hasMore: () => true,
+        loadNextPage: async () => {
+          calls += 1
+        },
+        getLoadedCount: () => 200,
+        getTotalCount: () => 1000
+      })
+
+      expect(outcome).toBe('failed')
+      expect(calls).toBe(1)
+    })
+  })
 })

@@ -285,6 +285,8 @@ const vaultToolbarSearchA11y = computed(() =>
   resolveVaultToolbarSearchA11y(isSearchUiExpanded.value, vaultSearchHasQuery.value)
 )
 const vaultListAriaLabel = computed(() => t(resolveVaultListAriaLabelKey(activeFilter.value)))
+/** 列表视图上下文键：切 tab 或变更搜索词时中止置底续载循环。 */
+const vaultListResetKey = computed(() => `${activeFilter.value}:${debouncedQuery.value}`)
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
 /** 书签索引节点表（悬浮详情文件夹路径；随 index 重建）。 */
 const bookmarkNodeById = computed(() =>
@@ -2726,6 +2728,8 @@ onUnmounted(() => {
             :cloud-sync-context="cloudSyncContext"
             :memory-owner-id="memoryOwnerId"
             :show-import-highlights-cta="showImportHighlightsEmptyCta"
+            :list-reset-key="vaultListResetKey"
+            :load-more-page="loadMoreExcerpts"
             @retry="loadPanel"
             @open-import-highlights="openImportHighlightsModal"
             @retry-bookmark-import="retryBookmarkImport"

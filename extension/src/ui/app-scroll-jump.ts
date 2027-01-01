@@ -36,3 +36,150 @@ export const scrollAppJumpTargetToBottom = scrollJumpTargetToBottom
 export function appScrollJumpUsesInstantBehavior(): boolean {
   return prefersReducedMotion()
 }
+
+/** 分页列表置底续载进度：分母已知且 >0 才给 counted，否则走 indeterminate。 */
+export type ScrollJumpBottomProgress =
+  { mode: 'counted'; loaded: number; total: number } | { mode: 'indeterminate' }
+
+/**
+ * 格式化分页置底续载进度。
+ * - 仅 totalCount 为有限正整数且 loadedCount 有效时返回 counted
+ * - 分子单调不回退（prevLoaded 兜底），且不超过 total
+ */
+export function formatScrollJumpBottomProgress(
+  loadedCount: number | undefined,
+  totalCount: number | null | undefined,
+  prevLoaded = 0
+): ScrollJumpBottomProgress {
+  if (
+    typeof totalCount === 'number' &&
+    Number.isFinite(totalCount) &&
+    Math.floor(totalCount) > 0 &&
+    typeof loadedCount === 'number' &&
+    Number.isFinite(loadedCount) &&
+    loadedCount >= 0
+  ) {
+    const safeTotal = Math.floor(totalCount)
+    const floorPrev = Number.isFinite(prevLoaded) && prevLoaded > 0 ? Math.floor(prevLoaded) : 0
+    const safeLoaded = Math.min(Math.max(Math.floor(loadedCount), floorPrev), safeTotal)
+    return { mode: 'counted', loaded: safeLoaded, total: safeTotal }
+  }
+  return { mode: 'indeterminate' }
+}
+
+const USER_SCROLL_ABORT_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+  'Spacebar'
+])
+
+/** 会主动改变滚动位置的键盘按键：续载期间按下即中止循环，不与用户抢滚动位置。 */
+export function isUserScrollAbortKey(key: string): boolean {
+  return USER_SCROLL_ABORT_KEYS.has(key)
+}
+
+export type PaginatedJumpToBottomOutcome = 'completed' | 'aborted' | 'failed'
+
+export interface PaginatedJumpToBottomOptions {
+  signal: AbortSignal
+  /** 是否仍有未加载页 */
+  hasMore: () => boolean
+  /** 既有通道是否正在加载中（如滚动哨兵刚触发的续页） */
+  isLoadingMore?: () => boolean
+  /** 等待既有加载完成（或被 signal 中止） */
+  waitForIdle?: () => Promise<void>
+  /** 复用既有分页 loadMore 通道加载下一页 */
+  loadNextPage: () => Promise<void> | void
+  /** 当前已加载条数（用于进度与停滞保护） */
+  getLoadedCount?: () => number | undefined
+  /** 已知总数（未知/null/<=0 时只显示不定态） */
+  getTotalCount?: () => number | null | undefined
+  /** 最近一次续载错误文案（非空视为失败） */
+  getLoadError?: () => string | undefined
+  /** 进度回调（每页前后调用） */
+  onProgress?: (progress: ScrollJumpBottomProgress) => void
+}
+
+/**
+ * 分页/无限滚动列表置底续载循环（纯控制逻辑）：
+ * 1. hasMore=true 时逐页复用现有 loadNextPage，直至全部加载完再交由调用方滚底
+ * 2. signal 中止（用户手动滚动 / 切 tab / 卸载 / 点置顶）立即退出返回 'aborted'
+ * 3. loadNextPage 抛错、getLoadError 非空或已加载条数停滞（防死循环）返回 'failed'
+ */
+export async function runPaginatedJumpToBottom(
+  options: PaginatedJumpToBottomOptions
+): Promise<PaginatedJumpToBottomOutcome> {
+  let prevLoaded = 0
+
+  const reportProgress = (): void => {
+    const progress = formatScrollJumpBottomProgress(
+      options.getLoadedCount?.(),
+      options.getTotalCount?.(),
+      prevLoaded
+    )
+    if (progress.mode === 'counted') {
+      prevLoaded = progress.loaded
+    }
+    options.onProgress?.(progress)
+  }
+
+  while (!options.signal.aborted && options.hasMore()) {
+    reportProgress()
+
+    if (options.isLoadingMore?.()) {
+      await options.waitForIdle?.()
+      if (options.signal.aborted) {
+        return 'aborted'
+      }
+      if (options.getLoadError?.()?.trim()) {
+        return 'failed'
+      }
+      if (!options.hasMore()) {
+        break
+      }
+    }
+
+    const beforeLoaded = options.getLoadedCount?.()
+    try {
+      await options.loadNextPage()
+    } catch {
+      return 'failed'
+    }
+
+    if (options.signal.aborted) {
+      return 'aborted'
+    }
+    if (options.getLoadError?.()?.trim()) {
+      return 'failed'
+    }
+
+    if (options.isLoadingMore?.()) {
+      await options.waitForIdle?.()
+      if (options.signal.aborted) {
+        return 'aborted'
+      }
+      if (options.getLoadError?.()?.trim()) {
+        return 'failed'
+      }
+    }
+
+    if (options.hasMore() && beforeLoaded !== undefined) {
+      const afterLoaded = options.getLoadedCount?.()
+      if (afterLoaded !== undefined && afterLoaded <= beforeLoaded) {
+        return 'failed'
+      }
+    }
+  }
+
+  if (options.signal.aborted) {
+    return 'aborted'
+  }
+
+  reportProgress()
+  return 'completed'
+}

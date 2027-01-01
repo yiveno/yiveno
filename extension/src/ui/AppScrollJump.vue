@@ -5,7 +5,7 @@
  * 进度环：JS `resolveScrollProgress`（贴边阈值归 0/1；progress=0 不挂 path，防 round linecap 端帽圆点）。
  * 点击仍走 JS scrollTo；官网 WebsiteScrollJump 全量 JS 状态机。
  */
-import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 
 import {
   SCROLL_JUMP_RING_PATH_D,
@@ -16,15 +16,19 @@ import { releaseFocusFromSubtree } from '@/ui/a11y-release-focus'
 import {
   SCROLL_JUMP_RING_PATH_LENGTH,
   SCROLL_JUMP_SCROLLER_CLASS,
+  isUserScrollAbortKey,
   readAppScrollJumpGeometry,
   resolveAppScrollJumpMetrics,
   resolveScrollProgress,
   resolveScrollProgressDashLength,
+  runPaginatedJumpToBottom,
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop,
-  type AppScrollJumpTarget
+  type AppScrollJumpTarget,
+  type ScrollJumpBottomProgress
 } from '@/ui/app-scroll-jump'
 import AppIcon from '@/ui/icons/AppIcon.vue'
+import { useAppToast } from '@/ui/use-app-toast'
 
 defineOptions({ name: 'AppScrollJump' })
 
@@ -40,10 +44,28 @@ const props = withDefaults(
     insetBottom?: string
     /** 距右边距（CSS 长度；token 表达式）；贴视口右缘空白，勿推回内容列 */
     insetRight?: string
+    /** 分页/无限滚动列表是否仍有未加载页；为 true 时置底先循环续载再滚到真底部 */
+    hasMore?: boolean
+    /** 已加载条数（用于续载进度与停滞保护） */
+    loadedCount?: number
+    /** 总条数（已知正整数时显示 已加载/总数；未知/null 仅显示不定态） */
+    totalCount?: number | null
+    /** 外部既有 loadMore 通道是否正忙 */
+    loadingMore?: boolean
+    /** 外部既有 loadMore 通道最近一次错误文案 */
+    loadMoreError?: string
+    /** 列表上下文键（如 tab/查询切换）；变化时中止进行中的置底续载 */
+    resetKey?: string | number | undefined
+    /** 复用既有分页 loadMore 通道加载下一页 */
+    loadMorePage?: (() => Promise<void> | void) | undefined
   }>(),
   {
     insetBottom: 'var(--space-lg)',
-    insetRight: 'var(--space-md)'
+    insetRight: 'var(--space-md)',
+    hasMore: false,
+    totalCount: null,
+    loadingMore: false,
+    loadMoreError: ''
   }
 )
 
@@ -61,6 +83,10 @@ const scrollProgress = ref(0)
 /** 不可滚时 inert：opacity0 仍可 Tab 进按钮（幽灵焦点），须同步退出焦点序。 */
 const jumpInert = ref(true)
 const hostEl = ref<HTMLElement | null>(null)
+/** 分页置底续载进行中：置底按钮禁用（icon 不消失）+ 展示进度 tips。 */
+const loadingToBottom = ref(false)
+
+const toast = useAppToast()
 
 const ringDashLength = computed(() =>
   resolveScrollProgressDashLength(scrollProgress.value, SCROLL_JUMP_RING_PATH_LENGTH)
@@ -77,6 +103,9 @@ let markedScroller: HTMLElement | null = null
 let unbindTarget: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
 let progressRafId = 0
+let bottomLoadAbort: AbortController | null = null
+let progressToastId: number | null = null
+let unbindManualAbortListeners: (() => void) | null = null
 
 function unmarkScroller(): void {
   if (!markedScroller) {
@@ -186,11 +215,107 @@ function setupProgressObservers(target: AppScrollJumpTarget | null): void {
   syncProgress()
 }
 
+function dismissProgressToast(): void {
+  if (progressToastId !== null) {
+    toast.dismiss(progressToastId)
+    progressToastId = null
+  }
+}
+
+function teardownManualAbortListeners(): void {
+  unbindManualAbortListeners?.()
+  unbindManualAbortListeners = null
+}
+
+/** 中止进行中的置底续载循环（用户手动滚动 / 切 tab / 换 target / 点置顶 / 卸载）。 */
+function abortBottomLoad(): void {
+  if (bottomLoadAbort) {
+    bottomLoadAbort.abort()
+    bottomLoadAbort = null
+  }
+  teardownManualAbortListeners()
+  dismissProgressToast()
+  loadingToBottom.value = false
+}
+
+/** 续载期间监听用户主动滚动意图：滚轮、触摸、拖动滚动条/列表点击、方向/翻页键。 */
+function bindManualAbortListeners(target: AppScrollJumpTarget | null): void {
+  teardownManualAbortListeners()
+  if (target == null) {
+    return
+  }
+  const scrollEventHost: EventTarget = target === 'document' ? window : target
+  const onWheel = (): void => abortBottomLoad()
+  const onTouchStart = (): void => abortBottomLoad()
+  const onPointerDown = (event: Event): void => {
+    if (hostEl.value && event.target instanceof Node && hostEl.value.contains(event.target)) {
+      return
+    }
+    abortBottomLoad()
+  }
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (isUserScrollAbortKey(event.key)) {
+      abortBottomLoad()
+    }
+  }
+  scrollEventHost.addEventListener('wheel', onWheel, { passive: true })
+  scrollEventHost.addEventListener('touchstart', onTouchStart, { passive: true })
+  scrollEventHost.addEventListener('pointerdown', onPointerDown, { passive: true })
+  window.addEventListener('keydown', onKeyDown)
+  unbindManualAbortListeners = () => {
+    scrollEventHost.removeEventListener('wheel', onWheel)
+    scrollEventHost.removeEventListener('touchstart', onTouchStart)
+    scrollEventHost.removeEventListener('pointerdown', onPointerDown)
+    window.removeEventListener('keydown', onKeyDown)
+  }
+}
+
+function waitForLoadingMoreIdle(signal: AbortSignal): Promise<void> {
+  if (!props.loadingMore || signal.aborted) {
+    return Promise.resolve()
+  }
+  return new Promise<void>(resolve => {
+    let stopWatch: (() => void) | null = null
+    const finish = () => {
+      stopWatch?.()
+      stopWatch = null
+      signal.removeEventListener('abort', finish)
+      resolve()
+    }
+    signal.addEventListener('abort', finish, { once: true })
+    stopWatch = watch(
+      () => props.loadingMore,
+      busy => {
+        if (!busy) {
+          finish()
+        }
+      },
+      { immediate: true }
+    )
+  })
+}
+
+function showBottomLoadProgressToast(progress: ScrollJumpBottomProgress): void {
+  const message =
+    progress.mode === 'counted'
+      ? t('ui_scroll_to_bottom_loading_counted', [String(progress.loaded), String(progress.total)])
+      : t('ui_scroll_to_bottom_loading_indeterminate')
+  progressToastId = toast.progress(message)
+}
+
 watch(
   () => props.target,
   target => {
+    abortBottomLoad()
     markScroller(target)
     setupProgressObservers(target)
+  }
+)
+
+watch(
+  () => props.resetKey,
+  () => {
+    abortBottomLoad()
   }
 )
 
@@ -200,11 +325,13 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  abortBottomLoad()
   unmarkScroller()
   teardownProgressObservers()
 })
 
 function handleJumpTop(): void {
+  abortBottomLoad()
   scrollAppJumpTargetToTop(props.target)
   emit('jumpTop')
   requestAnimationFrame(() => {
@@ -212,12 +339,79 @@ function handleJumpTop(): void {
   })
 }
 
-function handleJumpBottom(): void {
-  scrollAppJumpTargetToBottom(props.target)
-  emit('jumpBottom')
-  requestAnimationFrame(() => {
-    syncProgress()
-  })
+async function handleJumpBottom(): Promise<void> {
+  if (loadingToBottom.value) {
+    return
+  }
+  if (!props.hasMore || !props.loadMorePage) {
+    scrollAppJumpTargetToBottom(props.target)
+    emit('jumpBottom')
+    requestAnimationFrame(() => {
+      syncProgress()
+    })
+    return
+  }
+
+  const controller = new AbortController()
+  bottomLoadAbort = controller
+  loadingToBottom.value = true
+  bindManualAbortListeners(props.target)
+
+  try {
+    const outcome = await runPaginatedJumpToBottom({
+      signal: controller.signal,
+      hasMore: () => props.hasMore,
+      isLoadingMore: () => props.loadingMore,
+      waitForIdle: () => waitForLoadingMoreIdle(controller.signal),
+      loadNextPage: () => props.loadMorePage?.(),
+      getLoadedCount: () => props.loadedCount,
+      getTotalCount: () => props.totalCount,
+      getLoadError: () => props.loadMoreError,
+      onProgress: showBottomLoadProgressToast
+    })
+
+    if (bottomLoadAbort === controller) {
+      bottomLoadAbort = null
+    }
+    teardownManualAbortListeners()
+    dismissProgressToast()
+    loadingToBottom.value = false
+
+    if (outcome === 'aborted' || controller.signal.aborted) {
+      return
+    }
+
+    if (outcome === 'failed') {
+      const errorText = props.loadMoreError?.trim() || t('ui_scroll_to_bottom_load_failed')
+      toast.error(errorText)
+      await nextTick()
+      scrollAppJumpTargetToBottom(props.target)
+      requestAnimationFrame(() => {
+        syncProgress()
+      })
+      return
+    }
+
+    await nextTick()
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => resolve())
+    })
+    if (controller.signal.aborted) {
+      return
+    }
+    scrollAppJumpTargetToBottom(props.target)
+    emit('jumpBottom')
+    requestAnimationFrame(() => {
+      syncProgress()
+    })
+  } finally {
+    if (bottomLoadAbort === controller) {
+      bottomLoadAbort = null
+      teardownManualAbortListeners()
+      dismissProgressToast()
+      loadingToBottom.value = false
+    }
+  }
 }
 </script>
 
@@ -270,6 +464,8 @@ function handleJumpBottom(): void {
           class="scroll-jump__seg scroll-jump__seg--bottom"
           :title="bottomLabel"
           :aria-label="bottomLabel"
+          :disabled="loadingToBottom"
+          :aria-busy="loadingToBottom ? 'true' : undefined"
           data-testid="app-scroll-jump-bottom"
           @click="handleJumpBottom"
         >

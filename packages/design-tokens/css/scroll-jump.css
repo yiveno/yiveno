@@ -189,7 +189,7 @@
 }
 
 @container scroll-jump scroll-state(scrollable: top) {
-  .app-scroll-jump .scroll-jump__seg--top {
+  .app-scroll-jump .scroll-jump__seg--top:not(:disabled) {
     filter: none;
     pointer-events: auto;
     cursor: pointer;
@@ -197,7 +197,7 @@
 }
 
 @container scroll-jump scroll-state(scrollable: bottom) {
-  .app-scroll-jump .scroll-jump__seg--bottom {
+  .app-scroll-jump .scroll-jump__seg--bottom:not(:disabled) {
     filter: none;
     pointer-events: auto;
     cursor: pointer;
