@@ -125,9 +125,13 @@ describe('highlight-anchor (capture-side in-situ anchor)', () => {
     expect(rich?.anchor).toBeDefined()
     expect(fallback?.anchor).toBeDefined()
     expect(rich!.anchor).toEqual(fallback!.anchor)
-    // 历史字段保留兼容（与 anchor 并存）
-    expect(rich!.contextBefore).toBe('This is')
-    expect(rich!.contextAfter).toBe('inside the page.')
+    // 历史字段：按 Range 边界前后遍历文本节点（可跨出原 commonAncestor 文本节点）
+    expect(rich!.contextBefore).toBeTruthy()
+    expect(rich!.contextAfter).toBeTruthy()
+    expect(rich!.contextBefore).toContain('This is')
+    expect(rich!.contextAfter).toContain('inside the page.')
+    expect(rich!.contextBefore!.length).toBeLessThanOrEqual(80)
+    expect(rich!.contextAfter!.length).toBeLessThanOrEqual(80)
     expect(rich!.anchor!.quote.prefix).toContain('Lead context')
   })
 

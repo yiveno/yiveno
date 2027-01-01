@@ -1,7 +1,7 @@
 import { optionalProp } from '@/core/common/optional-props'
 import { sanitizeHighlightAnchor, type HighlightAnchor } from '@/core/capture/highlight-anchor'
 
-/** 历史选区上下文最大长度（字符；commonAncestorContainer 切片，保留兼容，≠ anchor.quote.prefix/suffix）。 */
+/** 历史选区上下文最大长度（字符；按 Range 边界向前后遍历文本节点切片，保留兼容，≠ anchor.quote.prefix/suffix）。 */
 export const TEXT_EXCERPT_CONTEXT_MAX_LENGTH = 80 as const
 
 /** MemoryItem 选区正文最大长度。 */
