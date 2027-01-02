@@ -55,11 +55,15 @@ describe('0101-21 批删进度 / 盘点接线契约', () => {
   })
 
   it('Vault：进度条由 onProgress 驱动；无定时器假推进', () => {
-    expect(vaultVue).toContain('onProgress: (done, total, failCount)')
-    expect(vaultVue).toContain('batchDeleteProgressDone.value = done')
+    expect(vaultVue).toContain('onProgress:')
+    expect(vaultVue).toContain('batchDeleteProgressDone.value')
     expect(vaultVue).toContain('data-testid="vault-batch-delete-progress"')
     expect(vaultVue).toContain('vault_batch_delete_progress')
     expect(vaultVue).toContain('vault_batch_delete_progress_failed')
+    expect(vaultVue).toContain('abortVaultBatchDelete')
+    expect(vaultVue).toContain('cancel-while-loading')
+    expect(vaultVue).toContain('vault_batch_delete_abort')
+    expect(vaultVue).toContain('enterBatchDeleteAbortedState')
     expect(vaultVue).not.toMatch(/batchDeleteProgressDone\.value\s*\+=\s*1/)
     expect(vaultVue).not.toMatch(/setInterval[\s\S]{0,80}batchDeleteProgress/)
   })

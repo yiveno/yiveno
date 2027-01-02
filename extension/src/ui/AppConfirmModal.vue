@@ -43,8 +43,13 @@ const props = withDefaults(
     confirmVariant?: 'filled' | 'outlined'
     /** 取消按钮 variant */
     cancelVariant?: 'outlined' | 'text'
-    /** 进行中：禁止关闭 */
+    /** 进行中：禁止关闭（取消钮默认同禁；见 cancelWhileLoading） */
     loading?: boolean
+    /**
+     * loading 时仍允许点取消：用于批删中止等「进行中可停」场景。
+     * 点击取消发 abort（不发 close）；确认钮仍 busy。
+     */
+    cancelWhileLoading?: boolean
     /** 额外禁用确认按钮（如未勾选同意） */
     confirmDisabled?: boolean
     /** 错误文案（显示在 actions 上方）；非空时确认钮切重试 + 红叉 */
@@ -56,6 +61,7 @@ const props = withDefaults(
     confirmTone: 'default',
     cancelVariant: 'outlined',
     loading: false,
+    cancelWhileLoading: false,
     confirmDisabled: false,
     closeOnEscape: true
   }
@@ -64,6 +70,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   close: []
   confirm: []
+  /** loading + cancelWhileLoading 时取消钮触发（中止，不关窗） */
+  abort: []
 }>()
 
 /** 确认钮微确认通道（同页同时仅一确认弹层）。 */
@@ -181,10 +189,11 @@ watch(
       <AppButton
         ref="cancelButtonRef"
         type="button"
-        :disabled="loading"
+        data-testid="app-confirm-modal-cancel"
+        :disabled="loading && !cancelWhileLoading"
         :title="cancelLabel"
         :variant="cancelVariant"
-        @click="emit('close')"
+        @click="loading && cancelWhileLoading ? emit('abort') : emit('close')"
       >
         {{ cancelLabel }}
       </AppButton>

@@ -162,6 +162,11 @@ import type { VaultDeleteShredItem } from '@/ui/delete-shredder-vault-orchestrat
 import { interfaceAnimationEnabled } from '@/ui/interface-animation'
 import '@/ui/delete-shredder-ritual.css'
 import {
+  shouldEnterVaultBatchDeleteAbortedState,
+  stackVaultBatchDeleteResumeProgress,
+  vaultBatchDeleteRemainingCount
+} from '@/pages/vault/vault-batch-delete-abort'
+import {
   shouldShowVaultBatchDeleteFailCount,
   VAULT_BATCH_DELETE_SUPPRESS_INVENTORY_KEY,
   vaultBatchDeleteProgressRatio
@@ -330,11 +335,18 @@ const deleteConfirmOpen = ref(false)
 /** 批量删除待确认 id（走既有 DELETE_MEMORY_ITEM）。 */
 const pendingDeleteIds = shallowRef<string[]>([])
 const deleteConfirmError = ref('')
-/** 碎纸进行中（可跳过）；与 batchDeleting 重叠时段。 */
+/** 碎纸进行中（可中止）；与 batchDeleting 重叠时段。 */
 const shreddingDelete = ref(false)
+/** 批删中止态：明示已粉碎/剩余；可关闭或继续删除剩余。 */
+const batchDeleteAborted = ref(false)
+/** 中止时的剩余未删数（与失败分计）。 */
+const batchDeleteAbortedRemaining = ref(0)
 /** 本次碎纸失败 id（原地标红）。 */
 const shredFailedIds = shallowRef<Set<string>>(new Set())
 let shredAbort: AbortController | null = null
+/** all-matching 中止后续删：保留原选中快照。 */
+let abortedAllMatchingSelection: ReturnType<typeof serializeVaultBatchAllMatchingSelection> | null =
+  null
 
 /** 批量选中：explicit ID 集 / all-matching（描述符+排除集+水位）。 */
 const batchSelection = shallowRef<VaultBatchSelectionState>(createEmptyVaultBatchSelection())
@@ -374,7 +386,15 @@ const batchDeleteProgressFailLabel = computed(() =>
     ? t('vault_batch_delete_progress_failed', [String(batchDeleteProgressFailCount.value)])
     : ''
 )
+const batchDeleteProgressRemainingLabel = computed(() =>
+  batchDeleteAborted.value && batchDeleteAbortedRemaining.value > 0
+    ? t('vault_batch_delete_progress_remaining', [String(batchDeleteAbortedRemaining.value)])
+    : ''
+)
 const batchDeleteProgressInstant = computed(() => !interfaceAnimationEnabled())
+const showBatchDeleteProgress = computed(
+  () => (batchDeleting.value || batchDeleteAborted.value) && batchDeleteProgressTotal.value > 0
+)
 /** COUNT / 分块删除进行中（防连点）。 */
 const batchSelectAllBusy = ref(false)
 /** all-matching 删除确认用的权威选中总数（SW COUNT；未回填前用本地估值）。 */
@@ -2104,6 +2124,12 @@ function closeDeleteConfirm() {
   pendingDeleteAuthoritativeCount.value = null
   deleteConfirmError.value = ''
   shredFailedIds.value = new Set()
+  batchDeleteAborted.value = false
+  batchDeleteAbortedRemaining.value = 0
+  abortedAllMatchingSelection = null
+  batchDeleteProgressDone.value = 0
+  batchDeleteProgressTotal.value = 0
+  batchDeleteProgressFailCount.value = 0
 }
 
 /** 删除成功后关确认框；不可走 closeDeleteConfirm（其在 batchDeleting 时会拒关）。 */
@@ -2112,18 +2138,66 @@ function dismissDeleteConfirmAfterSuccess(): void {
   pendingDeleteIds.value = []
   pendingDeleteAuthoritativeCount.value = null
   deleteConfirmError.value = ''
+  batchDeleteAborted.value = false
+  batchDeleteAbortedRemaining.value = 0
+  abortedAllMatchingSelection = null
+  batchDeleteProgressDone.value = 0
+  batchDeleteProgressTotal.value = 0
+  batchDeleteProgressFailCount.value = 0
 }
 
-const deleteConfirmTitle = computed(() => t('vault_batch_delete_confirm_title'))
+function enterBatchDeleteAbortedState(input: {
+  done: number
+  total: number
+  failCount: number
+  remaining: number
+  remainingIds?: readonly string[]
+  allMatchingSelection?: ReturnType<typeof serializeVaultBatchAllMatchingSelection> | null
+}): void {
+  batchDeleteProgressDone.value = input.done
+  batchDeleteProgressTotal.value = input.total
+  batchDeleteProgressFailCount.value = input.failCount
+  batchDeleteAbortedRemaining.value = input.remaining
+  batchDeleteAborted.value = true
+  deleteConfirmError.value = ''
+  if (input.remainingIds && input.remainingIds.length > 0) {
+    pendingDeleteIds.value = [...input.remainingIds]
+    pendingDeleteAuthoritativeCount.value = null
+  }
+  abortedAllMatchingSelection = input.allMatchingSelection ?? null
+}
 
-const deleteConfirmBody = computed(() =>
-  t(
+const deleteConfirmTitle = computed(() =>
+  batchDeleteAborted.value
+    ? t('vault_batch_delete_aborted_title')
+    : t('vault_batch_delete_confirm_title')
+)
+
+const deleteConfirmBody = computed(() => {
+  if (batchDeleteAborted.value) {
+    return t('vault_batch_delete_aborted_body', [
+      String(batchDeleteProgressDone.value),
+      String(batchDeleteProgressTotal.value),
+      String(batchDeleteAbortedRemaining.value)
+    ])
+  }
+  return t(
     'vault_batch_delete_confirm_body',
     vaultBatchDeleteConfirmPlaceholders(pendingDeleteComposition.value)
   )
+})
+
+const deleteConfirmLabel = computed(() =>
+  batchDeleteAborted.value ? t('vault_batch_delete_continue') : t('vault_batch_delete')
 )
 
-const deleteConfirmLabel = computed(() => t('vault_batch_delete'))
+const deleteConfirmCancelLabel = computed(() =>
+  batchDeleting.value
+    ? t('vault_batch_delete_abort')
+    : batchDeleteAborted.value
+      ? t('common_close')
+      : t('common_cancel')
+)
 
 /** 从本地平铺列表静默批量移除多行（O(N) 一次收敛，避免大批量逐条重建数组）。 */
 function removeExcerptRowsLocally(ids: readonly string[]): void {
@@ -2226,14 +2300,15 @@ function markVaultShredFailed(id: string): void {
   els?.cardEl.classList.remove('app-vault-item-card--selected')
 }
 
-function skipVaultShred(): void {
+/** 中止删除（弹窗取消 / 右上钮 / Esc 同语义）。 */
+function abortVaultBatchDelete(): void {
   shredAbort?.abort()
 }
 
 function handleShredEscapeKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && shreddingDelete.value) {
     event.preventDefault()
-    skipVaultShred()
+    abortVaultBatchDelete()
   }
 }
 
@@ -2262,35 +2337,57 @@ async function confirmDeleteMemoryItem() {
     return
   }
 
-  // all-matching：SW 按描述符分块扫删，回真实进度
-  if (batchSelection.value.mode === 'all-matching' && pendingDeleteIds.value.length === 0) {
-    const selectionState = batchSelection.value
-    const totalHint =
-      pendingDeleteAuthoritativeCount.value ?? countVaultBatchSelection(selectionState)
+  const resuming = batchDeleteAborted.value === true
+  const resumeBaseDone = resuming ? batchDeleteProgressDone.value : 0
+  const resumeBaseFail = resuming ? batchDeleteProgressFailCount.value : 0
+  const resumeOriginalTotal = resuming ? batchDeleteProgressTotal.value : 0
+
+  // all-matching：SW 按描述符分块扫删，回真实进度（中止后续删描述符不变）
+  const useAllMatching =
+    (batchSelection.value.mode === 'all-matching' && pendingDeleteIds.value.length === 0) ||
+    (resuming && abortedAllMatchingSelection != null && pendingDeleteIds.value.length === 0)
+
+  if (useAllMatching) {
+    const selectionState =
+      batchSelection.value.mode === 'all-matching' ? batchSelection.value : null
+    const selection =
+      abortedAllMatchingSelection ??
+      (selectionState ? serializeVaultBatchAllMatchingSelection(selectionState) : null)
+    if (!selection) {
+      return
+    }
+    const totalHint = resuming
+      ? resumeOriginalTotal
+      : (pendingDeleteAuthoritativeCount.value ??
+        (selectionState ? countVaultBatchSelection(selectionState) : 0))
     if (totalHint < 1) {
       return
     }
+
+    batchDeleteAborted.value = false
+    batchDeleteAbortedRemaining.value = 0
     batchDeleting.value = true
     shreddingDelete.value = true
     suppressMediaInventoryDuringBatchDelete.value = true
     batchDeleteProgressTotal.value = totalHint
-    batchDeleteProgressDone.value = 0
-    batchDeleteProgressFailCount.value = 0
+    batchDeleteProgressDone.value = resumeBaseDone
+    batchDeleteProgressFailCount.value = resumeBaseFail
     deleteConfirmError.value = ''
-    shredFailedIds.value = new Set()
+    if (!resuming) {
+      shredFailedIds.value = new Set()
+    }
     shredAbort?.abort()
     shredAbort = new AbortController()
     const signal = shredAbort.signal
     window.addEventListener('keydown', handleShredEscapeKeydown)
 
     let batchNeedsRevisionBump = false
-    let done = 0
-    let failCount = 0
+    let done = resumeBaseDone
+    let failCount = resumeBaseFail
     const failedIds: string[] = []
     let browseCursor: { savedAt: string; id: string } | null = null
 
     try {
-      const selection = serializeVaultBatchAllMatchingSelection(selectionState)
       while (!signal.aborted) {
         const response = await deleteVaultBatchSelectionChunk({
           selection,
@@ -2315,26 +2412,50 @@ async function confirmDeleteMemoryItem() {
           markVaultShredFailed(id)
         }
         done += response.scannedCount
-        batchDeleteProgressDone.value = Math.min(done, totalHint)
-        batchDeleteProgressFailCount.value = failCount
+        const stacked = stackVaultBatchDeleteResumeProgress({
+          baseDone: 0,
+          baseFail: 0,
+          originalTotal: totalHint,
+          runDone: done,
+          runFail: failCount
+        })
+        batchDeleteProgressDone.value = stacked.done
+        batchDeleteProgressFailCount.value = stacked.failCount
         if (!response.hasMore) {
           break
         }
         browseCursor = response.browseCursor
       }
 
-      if (failCount === 0) {
-        dismissDeleteConfirmAfterSuccess()
-        exitBatchMode()
-      } else {
+      const remaining = vaultBatchDeleteRemainingCount(done, totalHint)
+      if (
+        shouldEnterVaultBatchDeleteAbortedState({
+          aborted: signal.aborted,
+          remaining
+        })
+      ) {
+        enterBatchDeleteAbortedState({
+          done,
+          total: totalHint,
+          failCount,
+          remaining,
+          allMatchingSelection: selection
+        })
+      } else if (failCount > 0) {
         deleteConfirmError.value = t('vault_delete_shred_fail_count', [String(failCount)])
         pendingDeleteIds.value = [...failedIds]
         pendingDeleteAuthoritativeCount.value = null
-        batchSelection.value = {
-          mode: 'explicit',
-          selectedIds: new Set(failedIds)
+        abortedAllMatchingSelection = null
+        if (failedIds.length > 0) {
+          batchSelection.value = {
+            mode: 'explicit',
+            selectedIds: new Set(failedIds)
+          }
+          bumpDetailExportSelectionRevision()
         }
-        bumpDetailExportSelectionRevision()
+      } else {
+        dismissDeleteConfirmAfterSuccess()
+        exitBatchMode()
       }
       focusVaultListAfterShred()
     } catch (error) {
@@ -2343,6 +2464,7 @@ async function confirmDeleteMemoryItem() {
         error: error instanceof Error ? error.message : String(error)
       })
       deleteConfirmError.value = t('vault_delete_failed')
+      batchDeleteAborted.value = false
     } finally {
       window.removeEventListener('keydown', handleShredEscapeKeydown)
       shreddingDelete.value = false
@@ -2372,15 +2494,21 @@ async function confirmDeleteMemoryItem() {
     return
   }
 
-  const isMultiBatch = ids.length > 1
+  const isMultiBatch = ids.length > 1 || resumeOriginalTotal > 1
+  const originalTotal = resuming ? resumeOriginalTotal : ids.length
+  batchDeleteAborted.value = false
+  batchDeleteAbortedRemaining.value = 0
+  abortedAllMatchingSelection = null
   batchDeleting.value = true
   shreddingDelete.value = true
   suppressMediaInventoryDuringBatchDelete.value = isMultiBatch
-  batchDeleteProgressTotal.value = ids.length
-  batchDeleteProgressDone.value = 0
-  batchDeleteProgressFailCount.value = 0
+  batchDeleteProgressTotal.value = originalTotal
+  batchDeleteProgressDone.value = resumeBaseDone
+  batchDeleteProgressFailCount.value = resumeBaseFail
   deleteConfirmError.value = ''
-  shredFailedIds.value = new Set()
+  if (!resuming) {
+    shredFailedIds.value = new Set()
+  }
   shredAbort?.abort()
   shredAbort = new AbortController()
   const signal = shredAbort.signal
@@ -2426,7 +2554,7 @@ async function confirmDeleteMemoryItem() {
             const response = await deleteMemoryItemsBatch({
               ids: [...chunkIds],
               ...(isMultiBatch ? { suppressVaultRevisionBump: true } : {}),
-              totalCountHint
+              totalCountHint: originalTotal
             })
             if (!response.ok) {
               logger.warn('Memory', '批量删除分块请求失败', {
@@ -2469,20 +2597,43 @@ async function confirmDeleteMemoryItem() {
         removeLocally: removeExcerptRowLocally,
         removeLocallyBatch: removeExcerptRowsLocally,
         markFailed: markVaultShredFailed,
-        onProgress: (done, total, failCount) => {
-          batchDeleteProgressDone.value = done
-          batchDeleteProgressTotal.value = total
-          batchDeleteProgressFailCount.value = failCount
+        onProgress: (runDone, _runTotal, runFail) => {
+          const stacked = stackVaultBatchDeleteResumeProgress({
+            baseDone: resumeBaseDone,
+            baseFail: resumeBaseFail,
+            originalTotal,
+            runDone,
+            runFail
+          })
+          batchDeleteProgressDone.value = stacked.done
+          batchDeleteProgressTotal.value = stacked.total
+          batchDeleteProgressFailCount.value = stacked.failCount
         }
       },
       signal
     )
 
-    if (result.failCount === 0) {
+    if (
+      shouldEnterVaultBatchDeleteAbortedState({
+        aborted: result.aborted,
+        remaining: result.remainingIds.length
+      })
+    ) {
+      enterBatchDeleteAbortedState({
+        done: batchDeleteProgressDone.value,
+        total: originalTotal,
+        failCount: batchDeleteProgressFailCount.value,
+        remaining: result.remainingIds.length,
+        remainingIds: result.remainingIds
+      })
+      // 续删对象 = 剩余；失败条目仍标红，不并入中止剩余
+      pendingDeleteIds.value = [...result.remainingIds]
+    } else if (result.failCount === 0 && batchDeleteProgressFailCount.value === 0) {
       dismissDeleteConfirmAfterSuccess()
       exitBatchMode()
     } else {
-      const failMsg = t('vault_delete_shred_fail_count', [String(result.failCount)])
+      const failTotal = batchDeleteProgressFailCount.value
+      const failMsg = t('vault_delete_shred_fail_count', [String(failTotal)])
       deleteConfirmError.value = failMsg
       pendingDeleteIds.value = [...result.failedIds]
       batchSelection.value = removeIdsFromVaultBatchSelection(
@@ -2498,6 +2649,7 @@ async function confirmDeleteMemoryItem() {
       error: error instanceof Error ? error.message : String(error)
     })
     deleteConfirmError.value = t('vault_delete_failed')
+    batchDeleteAborted.value = false
   } finally {
     window.removeEventListener('keydown', handleShredEscapeKeydown)
     shreddingDelete.value = false
@@ -2975,18 +3127,21 @@ onUnmounted(() => {
       :open="deleteConfirmOpen"
       :title="deleteConfirmTitle"
       :body="deleteConfirmBody"
-      :cancel-label="t('common_cancel')"
+      :cancel-label="deleteConfirmCancelLabel"
       :confirm-label="deleteConfirmLabel"
       confirm-tone="danger"
       confirm-icon="delete"
       :error="deleteConfirmError || undefined"
       :loading="batchDeleting"
+      :cancel-while-loading="true"
       :confirm-loading-label="t('detail_deleting')"
+      :close-on-escape="!batchDeleting"
       @close="closeDeleteConfirm"
+      @abort="abortVaultBatchDelete"
       @confirm="confirmDeleteMemoryItem"
     >
       <div
-        v-if="batchDeleting && batchDeleteProgressTotal > 0"
+        v-if="showBatchDeleteProgress"
         class="vault-batch-delete-progress"
         data-testid="vault-batch-delete-progress"
       >
@@ -3007,6 +3162,14 @@ onUnmounted(() => {
         >
           {{ batchDeleteProgressFailLabel }}
         </p>
+        <p
+          v-if="batchDeleteProgressRemainingLabel"
+          class="vault-batch-delete-progress__remaining"
+          data-testid="vault-batch-delete-progress-remaining"
+          role="status"
+        >
+          {{ batchDeleteProgressRemainingLabel }}
+        </p>
       </div>
     </AppConfirmModal>
 
@@ -3020,11 +3183,11 @@ onUnmounted(() => {
         variant="outlined"
         class="vault-shred-skip"
         data-testid="vault-delete-shredder-skip"
-        :title="t('vault_delete_shred_skip')"
-        :aria-label="t('vault_delete_shred_skip')"
-        @click="skipVaultShred"
+        :title="t('vault_batch_delete_abort')"
+        :aria-label="t('vault_batch_delete_abort')"
+        @click="abortVaultBatchDelete"
       >
-        {{ t('vault_delete_shred_skip') }}
+        {{ t('vault_batch_delete_abort') }}
       </AppButton>
     </div>
   </main>
@@ -3064,6 +3227,14 @@ onUnmounted(() => {
   flex-direction: column;
   gap: var(--space-2xs);
   margin-top: var(--space-sm);
+}
+
+.vault-batch-delete-progress__remaining {
+  margin: 0;
+  color: var(--on-surface-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
 }
 
 .vault-batch-delete-progress__fail {

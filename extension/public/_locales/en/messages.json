@@ -2906,6 +2906,35 @@
   "vault_batch_delete_progress_failed": {
     "message": "Failed $1"
   },
+  "vault_batch_delete_progress_remaining": {
+    "message": "$1 left to delete"
+  },
+  "vault_batch_delete_abort": {
+    "message": "Stop deleting"
+  },
+  "vault_batch_delete_aborted_title": {
+    "message": "Deletion stopped"
+  },
+  "vault_batch_delete_aborted_body": {
+    "message": "Shredded $1 of $2. $3 left. Already shredded items can’t be restored.",
+    "placeholders": {
+      "done": {
+        "content": "$1",
+        "example": "1200"
+      },
+      "total": {
+        "content": "$2",
+        "example": "20000"
+      },
+      "remaining": {
+        "content": "$3",
+        "example": "18800"
+      }
+    }
+  },
+  "vault_batch_delete_continue": {
+    "message": "Continue deleting remaining"
+  },
   "vault_export": {
     "message": "Export"
   },
@@ -6616,7 +6645,7 @@
     }
   },
   "vault_delete_shred_skip": {
-    "message": "Skip"
+    "message": "Stop deleting"
   },
   "vault_delete_success": {
     "message": "Deleted"
@@ -6631,7 +6660,7 @@
     }
   },
   "detail_delete_shred_skip": {
-    "message": "Skip"
+    "message": "Stop deleting"
   },
   "micro_confirm_copied": {
     "message": "Copied"

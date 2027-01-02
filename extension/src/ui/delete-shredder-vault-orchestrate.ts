@@ -56,6 +56,10 @@ export type VaultDeleteShredResult = {
   successCount: number
   failCount: number
   failedIds: string[]
+  /** 用户中止（AbortSignal）；已处理块收尾后停止，剩余 id 在 remainingIds。 */
+  aborted: boolean
+  /** 尚未请求删除的 id（不含成功/失败）。 */
+  remainingIds: string[]
 }
 
 /** 判定行槽是否位于滚动容器可视区内；无布局环境（scrollRoot 空或高为 0）兜底为屏内。 */
@@ -92,7 +96,7 @@ function partitionBatchChunkResult(
 
 /**
  * 执行批量删除碎纸。动画关 / reduced-motion：直达结果。
- * signal abort = 用户跳过（取消所有在播动画、清理 portal，停止后续分块，统一移除已成功项）。
+ * signal abort = 用户中止删除（取消所有在播动画、清理 portal，当前块收尾后停后续分块，统一移除已成功项）。
  */
 export async function runVaultDeleteShredder(
   items: readonly VaultDeleteShredItem[],
@@ -112,6 +116,18 @@ export async function runVaultDeleteShredder(
 
   const emitProgress = (): void => {
     hooks.onProgress?.(successCount + failCount, total, failCount)
+  }
+
+  const buildResult = (): VaultDeleteShredResult => {
+    const settled = new Set<string>([...succeededIds, ...failedIds])
+    const remainingIds = items.map(item => item.id).filter(id => !settled.has(id))
+    return {
+      successCount,
+      failCount,
+      failedIds,
+      aborted: Boolean(signal?.aborted) && remainingIds.length > 0,
+      remainingIds
+    }
   }
 
   const removeSucceededLocally = (ids: readonly string[]): void => {
@@ -184,7 +200,7 @@ export async function runVaultDeleteShredder(
         removeSucceededLocally(succeeded)
         emitProgress()
       }
-      return { successCount, failCount, failedIds }
+      return buildResult()
     }
 
     // 动画开：先拆出当前视口内可见行与屏外行
@@ -316,5 +332,5 @@ export async function runVaultDeleteShredder(
     emitProgress()
   }
 
-  return { successCount, failCount, failedIds }
+  return buildResult()
 }

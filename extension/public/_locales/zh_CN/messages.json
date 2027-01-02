@@ -2905,6 +2905,35 @@
   "vault_batch_delete_progress_failed": {
     "message": "失败 $1"
   },
+  "vault_batch_delete_progress_remaining": {
+    "message": "剩余未删 $1"
+  },
+  "vault_batch_delete_abort": {
+    "message": "中止删除"
+  },
+  "vault_batch_delete_aborted_title": {
+    "message": "删除已中止"
+  },
+  "vault_batch_delete_aborted_body": {
+    "message": "已粉碎 $1/$2，剩余 $3 项未删。已粉碎的不可恢复。",
+    "placeholders": {
+      "done": {
+        "content": "$1",
+        "example": "1200"
+      },
+      "total": {
+        "content": "$2",
+        "example": "20000"
+      },
+      "remaining": {
+        "content": "$3",
+        "example": "18800"
+      }
+    }
+  },
+  "vault_batch_delete_continue": {
+    "message": "继续删除剩余"
+  },
   "vault_export": {
     "message": "导出"
   },
@@ -6614,7 +6643,7 @@
     }
   },
   "vault_delete_shred_skip": {
-    "message": "跳过"
+    "message": "中止删除"
   },
   "vault_delete_success": {
     "message": "删除成功"
@@ -6629,7 +6658,7 @@
     }
   },
   "detail_delete_shred_skip": {
-    "message": "跳过"
+    "message": "中止删除"
   },
   "micro_confirm_copied": {
     "message": "已复制"

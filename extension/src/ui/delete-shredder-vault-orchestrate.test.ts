@@ -168,7 +168,7 @@ describe('runVaultDeleteShredder', () => {
     expect(removed).toEqual(['in-1', 'in-2', 'overscan-out', 'virtual-out'])
   })
 
-  it('跳过（abort）：立即 cancel 所有在播动画并统一移除已成功项', async () => {
+  it('中止（abort）：立即 cancel 所有在播动画并统一移除已成功项，回 remainingIds', async () => {
     interfaceAnimationEnabled.mockReturnValue(true)
     const cancel = vi.fn()
     let resolveDone: () => void = () => {}
@@ -207,9 +207,11 @@ describe('runVaultDeleteShredder', () => {
 
     ac.abort()
     resolveDone()
-    await runPromise
+    const abortedResult = await runPromise
     expect(cancel).toHaveBeenCalled()
     expect(removed).toEqual(['ok-1'])
+    expect(abortedResult.aborted).toBe(false)
+    expect(abortedResult.remainingIds).toEqual([])
   })
 
   it('deleteBatch + 动画开：屏内可见行碎纸动画保留，屏外条目分块批量软删，进度按 done/total 推进，失败项可重试', async () => {
@@ -297,14 +299,20 @@ describe('runVaultDeleteShredder', () => {
     resolvers.forEach(r => r())
     const result = await runPromise
 
-    expect(result).toEqual({ successCount: 5, failCount: 1, failedIds: ['off-fail'] })
+    expect(result).toEqual({
+      successCount: 5,
+      failCount: 1,
+      failedIds: ['off-fail'],
+      aborted: false,
+      remainingIds: []
+    })
     expect(removedBatches).toEqual([['vis-1', 'vis-2', 'off-1', 'off-2', 'off-3']])
     expect(progress[0]).toEqual({ done: 2, total: 6, failCount: 0 })
     expect(progress[1]).toEqual({ done: 4, total: 6, failCount: 0 })
     expect(progress[2]).toEqual({ done: 6, total: 6, failCount: 1 })
   })
 
-  it('deleteBatch + abort：中途跳过停止后续分块，已成功批次统一本地移除', async () => {
+  it('deleteBatch + abort：中途中止停止后续分块，已成功批次统一本地移除并回 remaining', async () => {
     interfaceAnimationEnabled.mockReturnValue(false)
     const ac = new AbortController()
     const batchCalls: string[][] = []
@@ -334,6 +342,12 @@ describe('runVaultDeleteShredder', () => {
 
     expect(batchCalls).toEqual([['a', 'b']])
     expect(removedBatches).toEqual([['a', 'b']])
-    expect(result).toEqual({ successCount: 2, failCount: 0, failedIds: [] })
+    expect(result).toEqual({
+      successCount: 2,
+      failCount: 0,
+      failedIds: [],
+      aborted: true,
+      remainingIds: ['c', 'd']
+    })
   })
 })
