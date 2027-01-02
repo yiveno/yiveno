@@ -638,4 +638,131 @@ describe('app-scroll-jump', () => {
       expect(behaviors).toEqual(['auto', 'smooth'])
     })
   })
+
+  describe('scrollAppJumpTargetToTopSmooth（与置底对称）', () => {
+    it('距顶超过一屏：先瞬时定位到 1×clientHeight，再平滑滚到 0，与置底共用同参', async () => {
+      const { APP_SCROLL_JUMP_SMOOTH_SEGMENT, scrollAppJumpTargetToTopSmooth } =
+        await import('@/ui/app-scroll-jump')
+      expect(APP_SCROLL_JUMP_SMOOTH_SEGMENT.preStageViewportMultiplier).toBe(1)
+      expect(APP_SCROLL_JUMP_SMOOTH_SEGMENT.smoothTimeoutMs).toBeGreaterThanOrEqual(300)
+      expect(APP_SCROLL_JUMP_SMOOTH_SEGMENT.smoothTimeoutMs).toBeLessThanOrEqual(450)
+      expect(APP_SCROLL_JUMP_SMOOTH_SEGMENT.tolerancePx).toBe(2)
+
+      const el = document.createElement('div')
+      let currentScrollTop = 9500
+      const currentScrollHeight = 10_000
+      const clientHeight = 500
+      const calls: Array<{ top: number; behavior: ScrollBehavior | undefined }> = []
+
+      Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight })
+      Object.defineProperty(el, 'scrollHeight', {
+        configurable: true,
+        get: () => currentScrollHeight
+      })
+      Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => currentScrollTop
+      })
+
+      el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+        const top = typeof options === 'number' ? options : (options?.top ?? 0)
+        const behavior = typeof options === 'number' ? undefined : options?.behavior
+        calls.push({ top, behavior })
+        currentScrollTop = Math.max(0, Math.min(top, currentScrollHeight - clientHeight))
+      }) as unknown as HTMLElement['scrollTo']
+
+      const reached = await scrollAppJumpTargetToTopSmooth(el, {
+        waitForLayout: async () => undefined
+      })
+
+      expect(reached).toBe(true)
+      // 1) 瞬时预定位到 1×clientHeight = 500
+      expect(calls[0]).toEqual({ top: 500, behavior: 'auto' })
+      // 2) 最后一段平滑滚到 0
+      expect(calls[1]).toEqual({ top: 0, behavior: 'smooth' })
+      expect(calls).toHaveLength(2)
+      expect(currentScrollTop).toBe(0)
+    })
+
+    it('距顶不足一屏：不先跳，直接单次平滑到 0', async () => {
+      const { scrollAppJumpTargetToTopSmooth } = await import('@/ui/app-scroll-jump')
+      const el = document.createElement('div')
+      let currentScrollTop = 320
+      const currentScrollHeight = 10_000
+      const clientHeight = 500
+      const calls: Array<{ top: number; behavior: ScrollBehavior | undefined }> = []
+
+      Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight })
+      Object.defineProperty(el, 'scrollHeight', {
+        configurable: true,
+        get: () => currentScrollHeight
+      })
+      Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => currentScrollTop
+      })
+
+      el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+        const top = typeof options === 'number' ? options : (options?.top ?? 0)
+        const behavior = typeof options === 'number' ? undefined : options?.behavior
+        calls.push({ top, behavior })
+        currentScrollTop = Math.max(0, Math.min(top, currentScrollHeight - clientHeight))
+      }) as unknown as HTMLElement['scrollTo']
+
+      const reached = await scrollAppJumpTargetToTopSmooth(el, {
+        waitForLayout: async () => undefined
+      })
+
+      expect(reached).toBe(true)
+      expect(calls).toEqual([{ top: 0, behavior: 'smooth' }])
+      expect(currentScrollTop).toBe(0)
+    })
+
+    it('prefers-reduced-motion 时置顶直接瞬时到 0（零 smooth 调用）', async () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+        return {
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn()
+        } as MediaQueryList
+      })
+
+      const { scrollAppJumpTargetToTopSmooth } = await import('@/ui/app-scroll-jump')
+      const el = document.createElement('div')
+      let currentScrollTop = 9500
+      const currentScrollHeight = 10_000
+      const clientHeight = 500
+      const calls: Array<{ top: number; behavior: ScrollBehavior | undefined }> = []
+
+      Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight })
+      Object.defineProperty(el, 'scrollHeight', {
+        configurable: true,
+        get: () => currentScrollHeight
+      })
+      Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => currentScrollTop
+      })
+
+      el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+        const top = typeof options === 'number' ? options : (options?.top ?? 0)
+        const behavior = typeof options === 'number' ? undefined : options?.behavior
+        calls.push({ top, behavior })
+        currentScrollTop = Math.max(0, Math.min(top, currentScrollHeight - clientHeight))
+      }) as unknown as HTMLElement['scrollTo']
+
+      const reached = await scrollAppJumpTargetToTopSmooth(el, {
+        waitForLayout: async () => undefined
+      })
+
+      expect(reached).toBe(true)
+      expect(calls).toEqual([{ top: 0, behavior: 'auto' }])
+      expect(currentScrollTop).toBe(0)
+    })
+  })
 })

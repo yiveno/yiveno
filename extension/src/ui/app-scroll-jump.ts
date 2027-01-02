@@ -61,6 +61,22 @@ export function scrollAppJumpTargetToBottomInstant(target: AppScrollJumpTarget |
   target.scrollTo({ top: target.scrollHeight, behavior: 'auto' })
 }
 
+/**
+ * 置顶/置底平滑段对称参数（唯一真源，禁止两处各写一份数值）：
+ * - preStageViewportMultiplier: 距目标端超过 1×clientHeight 时先瞬时定位到距端 1 屏处
+ * - smoothTimeoutMs: 平滑段等待上限（300–450ms 克制区间，支持 scrollend 提前结束）
+ * - tolerancePx: 到达/收敛容差（px）
+ * - maxConvergencePasses: 置底平滑后 RO 行高回写收敛最大轮次
+ */
+export const APP_SCROLL_JUMP_SMOOTH_SEGMENT = {
+  preStageViewportMultiplier: 1,
+  smoothTimeoutMs: 400,
+  tolerancePx: 2,
+  maxConvergencePasses: 10
+} as const
+
+export type AppScrollJumpEdge = 'top' | 'bottom'
+
 export interface ScrollToTrueBottomOptions {
   signal?: AbortSignal | undefined
   /** 最大收敛轮次（防异常布局抖动死循环） */
@@ -71,16 +87,15 @@ export interface ScrollToTrueBottomOptions {
   waitForLayout?: (() => Promise<void>) | undefined
 }
 
-export interface ScrollToTrueBottomSmoothOptions extends ScrollToTrueBottomOptions {
-  /** 平滑段等待上限（ms），默认 450（300–450ms 克制区间）；支持 scrollend 提前结束 */
+export interface ScrollToEdgeSmoothOptions extends ScrollToTrueBottomOptions {
+  /** 平滑段等待上限（ms），默认取 APP_SCROLL_JUMP_SMOOTH_SEGMENT.smoothTimeoutMs */
   smoothTimeoutMs?: number | undefined
   /** 测试注入：等待平滑段结束 */
   waitForSmoothSettle?: (() => Promise<void>) | undefined
 }
 
-const DEFAULT_TRUE_BOTTOM_MAX_PASSES = 10
-const DEFAULT_TRUE_BOTTOM_TOLERANCE_PX = 2
-const DEFAULT_SMOOTH_SETTLE_TIMEOUT_MS = 450
+/** @deprecated 请优先用 ScrollToEdgeSmoothOptions；保留别名兼容存量 import */
+export type ScrollToTrueBottomSmoothOptions = ScrollToEdgeSmoothOptions
 
 function defaultWaitForLayout(): Promise<void> {
   return new Promise<void>(resolve => {
@@ -92,15 +107,25 @@ function defaultWaitForLayout(): Promise<void> {
   })
 }
 
+function readRemainingDistanceToEdge(
+  geometry: { scrollTop: number; maxScrollTop: number },
+  edge: AppScrollJumpEdge
+): number {
+  return edge === 'top'
+    ? Math.max(0, geometry.scrollTop)
+    : Math.max(0, geometry.maxScrollTop - geometry.scrollTop)
+}
+
 function waitForSmoothScrollSettle(
   target: AppScrollJumpTarget,
+  edge: AppScrollJumpEdge,
   options: { signal?: AbortSignal | undefined; timeoutMs: number; tolerancePx: number }
 ): Promise<void> {
   if (options.signal?.aborted) {
     return Promise.resolve()
   }
   const current = readAppScrollJumpGeometry(target)
-  if (!current || Math.max(0, current.maxScrollTop - current.scrollTop) <= options.tolerancePx) {
+  if (!current || readRemainingDistanceToEdge(current, edge) <= options.tolerancePx) {
     return Promise.resolve()
   }
   const scrollEventHost: EventTarget = target === 'document' ? window : target
@@ -137,8 +162,11 @@ export async function scrollAppJumpTargetToTrueBottom(
   if (target == null || options.signal?.aborted) {
     return false
   }
-  const maxPasses = Math.max(1, Math.trunc(options.maxPasses ?? DEFAULT_TRUE_BOTTOM_MAX_PASSES))
-  const tolerancePx = Math.max(0, options.tolerancePx ?? DEFAULT_TRUE_BOTTOM_TOLERANCE_PX)
+  const maxPasses = Math.max(
+    1,
+    Math.trunc(options.maxPasses ?? APP_SCROLL_JUMP_SMOOTH_SEGMENT.maxConvergencePasses)
+  )
+  const tolerancePx = Math.max(0, options.tolerancePx ?? APP_SCROLL_JUMP_SMOOTH_SEGMENT.tolerancePx)
   const waitForLayout = options.waitForLayout ?? defaultWaitForLayout
 
   for (let pass = 0; pass < maxPasses; pass += 1) {
@@ -169,38 +197,50 @@ export async function scrollAppJumpTargetToTrueBottom(
 }
 
 /**
- * 虚拟列表平滑到达真底部（折中形态）：
- * 1. reduced-motion 时直接走瞬时真底收敛，不触发 smooth；
- * 2. 距真底超过 1×clientHeight 时，先瞬时预定位到距真底约一屏处，避免 smooth 扫过千条未测行；
- * 3. 平滑滚动（behavior:'smooth'）最后一段到真底部，等待 scrollend（上限 ~450ms）与布局稳定；
- * 4. 平滑段结束后若 RO 行高写回导致总高再变或距真底 > tolerancePx，复用瞬时收敛（≤2px、最多 10 轮）补齐。
+ * 置顶/置底统一对称平滑到达（共用 APP_SCROLL_JUMP_SMOOTH_SEGMENT 参数）：
+ * 1. reduced-motion 时直接瞬时到达（置顶瞬时 0，置底瞬时真底收敛），零 smooth 调用；
+ * 2. 距目标端超过 1×clientHeight 时先瞬时定位到距目标端一屏处（置顶=clientHeight，置底=maxScrollTop-clientHeight）；不足一屏不先跳；
+ * 3. 平滑滚动（behavior:'smooth'）最后一段至目标端，等待 scrollend（上限 smoothTimeoutMs）与布局稳定；
+ * 4. 置底方向在平滑段结束后若 RO 行高写回导致总高变化或距真底 > tolerancePx，复用瞬时收敛补齐。
  */
-export async function scrollAppJumpTargetToTrueBottomSmooth(
+export async function scrollAppJumpTargetToEdgeSmooth(
   target: AppScrollJumpTarget | null,
-  options: ScrollToTrueBottomSmoothOptions = {}
+  edge: AppScrollJumpEdge,
+  options: ScrollToEdgeSmoothOptions = {}
 ): Promise<boolean> {
   if (target == null || options.signal?.aborted) {
     return false
   }
-  if (prefersReducedMotion()) {
-    return scrollAppJumpTargetToTrueBottom(target, options)
-  }
 
-  const tolerancePx = Math.max(0, options.tolerancePx ?? DEFAULT_TRUE_BOTTOM_TOLERANCE_PX)
+  const tolerancePx = Math.max(0, options.tolerancePx ?? APP_SCROLL_JUMP_SMOOTH_SEGMENT.tolerancePx)
   const smoothTimeoutMs = Math.max(
     0,
-    Math.trunc(options.smoothTimeoutMs ?? DEFAULT_SMOOTH_SETTLE_TIMEOUT_MS)
+    Math.trunc(options.smoothTimeoutMs ?? APP_SCROLL_JUMP_SMOOTH_SEGMENT.smoothTimeoutMs)
   )
   const waitForLayout = options.waitForLayout ?? defaultWaitForLayout
+
+  if (prefersReducedMotion()) {
+    if (edge === 'top') {
+      scrollAppJumpTargetToPositionInstant(target, 0)
+      await waitForLayout()
+      return !options.signal?.aborted
+    }
+    return scrollAppJumpTargetToTrueBottom(target, options)
+  }
 
   const initial = readAppScrollJumpGeometry(target)
   if (!initial) {
     return false
   }
 
-  const initialRemainingPx = Math.max(0, initial.maxScrollTop - initial.scrollTop)
-  if (initial.clientHeight > 0 && initialRemainingPx > initial.clientHeight) {
-    const preStageTop = Math.max(0, initial.maxScrollTop - initial.clientHeight)
+  const preStageDistance =
+    initial.clientHeight * APP_SCROLL_JUMP_SMOOTH_SEGMENT.preStageViewportMultiplier
+  const initialRemainingPx = readRemainingDistanceToEdge(initial, edge)
+  if (preStageDistance > 0 && initialRemainingPx > preStageDistance) {
+    const preStageTop =
+      edge === 'top'
+        ? Math.min(initial.maxScrollTop, preStageDistance)
+        : Math.max(0, initial.maxScrollTop - preStageDistance)
     scrollAppJumpTargetToPositionInstant(target, preStageTop)
     await waitForLayout()
     if (options.signal?.aborted) {
@@ -212,11 +252,15 @@ export async function scrollAppJumpTargetToTrueBottomSmooth(
   if (!beforeSmooth) {
     return false
   }
-  scrollAppJumpTargetToBottom(target)
+  if (edge === 'top') {
+    scrollAppJumpTargetToTop(target)
+  } else {
+    scrollAppJumpTargetToBottom(target)
+  }
   if (options.waitForSmoothSettle) {
     await options.waitForSmoothSettle()
   } else {
-    await waitForSmoothScrollSettle(target, {
+    await waitForSmoothScrollSettle(target, edge, {
       signal: options.signal,
       timeoutMs: smoothTimeoutMs,
       tolerancePx
@@ -230,17 +274,35 @@ export async function scrollAppJumpTargetToTrueBottomSmooth(
     return false
   }
 
-  const afterSmooth = readAppScrollJumpGeometry(target)
-  if (!afterSmooth) {
-    return false
-  }
-  const remainingPx = Math.max(0, afterSmooth.maxScrollTop - afterSmooth.scrollTop)
-  const heightDeltaPx = Math.abs(afterSmooth.scrollHeight - beforeSmooth.scrollHeight)
-  if (remainingPx > tolerancePx || heightDeltaPx > tolerancePx) {
-    return scrollAppJumpTargetToTrueBottom(target, options)
+  if (edge === 'bottom') {
+    const afterSmooth = readAppScrollJumpGeometry(target)
+    if (!afterSmooth) {
+      return false
+    }
+    const remainingPx = readRemainingDistanceToEdge(afterSmooth, 'bottom')
+    const heightDeltaPx = Math.abs(afterSmooth.scrollHeight - beforeSmooth.scrollHeight)
+    if (remainingPx > tolerancePx || heightDeltaPx > tolerancePx) {
+      return scrollAppJumpTargetToTrueBottom(target, options)
+    }
   }
 
   return !options.signal?.aborted
+}
+
+/** 置顶对称平滑到达（与置底共用同一组参数与流程）。 */
+export function scrollAppJumpTargetToTopSmooth(
+  target: AppScrollJumpTarget | null,
+  options: ScrollToEdgeSmoothOptions = {}
+): Promise<boolean> {
+  return scrollAppJumpTargetToEdgeSmooth(target, 'top', options)
+}
+
+/** 置底对称平滑到达（与置顶共用同一组参数与流程，并保留平滑后 RO 收敛校正）。 */
+export function scrollAppJumpTargetToTrueBottomSmooth(
+  target: AppScrollJumpTarget | null,
+  options: ScrollToEdgeSmoothOptions = {}
+): Promise<boolean> {
+  return scrollAppJumpTargetToEdgeSmooth(target, 'bottom', options)
 }
 
 /** 测试/探针：当前是否会走瞬时跳（reduced-motion）。 */

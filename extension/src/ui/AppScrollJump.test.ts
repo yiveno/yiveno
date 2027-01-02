@@ -110,24 +110,50 @@ describe('AppScrollJump.vue', () => {
     expect(document.documentElement.classList.contains(SCROLL_JUMP_SCROLLER_CLASS)).toBe(true)
   })
 
-  it('点击置底调用 scrollTo', async () => {
+  it('点击置底调用 scrollTo（超过一屏先预定位再平滑）', async () => {
     const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 1000 })
     const { root } = mountJump(el)
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')?.click()
+    await new Promise(done => setTimeout(done, 80))
+    await nextTick()
     expect(el.scrollTo).toHaveBeenCalledWith(
-      expect.objectContaining({ top: expect.any(Number), behavior: expect.any(String) })
+      expect.objectContaining({ top: 600, behavior: 'auto' })
     )
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 1000, behavior: 'smooth' })
+    )
+    expect(el.scrollTop).toBe(800)
   })
 
-  it('点击置顶调用 scrollTo(0)', async () => {
+  it('点击置顶调用 scrollTo（超过一屏先预定位到一屏再平滑到 0）', async () => {
     const el = makeScrollEl({ scrollTop: 400, clientHeight: 200, scrollHeight: 1000 })
     const { root } = mountJump(el)
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')?.click()
+    await new Promise(done => setTimeout(done, 80))
+    await nextTick()
     expect(el.scrollTo).toHaveBeenCalledWith(
-      expect.objectContaining({ top: 0, behavior: expect.any(String) })
+      expect.objectContaining({ top: 200, behavior: 'auto' })
     )
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 0, behavior: 'smooth' })
+    )
+    expect(el.scrollTop).toBe(0)
+  })
+
+  it('点击置顶（距顶不足一屏）：不先跳，直接平滑到 0', async () => {
+    const el = makeScrollEl({ scrollTop: 150, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')?.click()
+    await new Promise(done => setTimeout(done, 80))
+    await nextTick()
+    expect(el.scrollTo).toHaveBeenCalledTimes(1)
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 0, behavior: 'smooth' })
+    )
+    expect(el.scrollTop).toBe(0)
   })
 
   it('不可滚：宿主 inert，消除幽灵 Tab 焦点', async () => {
@@ -303,7 +329,7 @@ describe('AppScrollJump.vue', () => {
     resetAppToastStateForTests()
   })
 
-  it('分页置底（prefers-reduced-motion）：直接瞬时滚底，不触发 behavior:smooth', async () => {
+  it('prefers-reduced-motion：置底与置顶均直接瞬时到达，不触发 behavior:smooth', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(query => {
       return {
         matches: query === '(prefers-reduced-motion: reduce)',
@@ -338,16 +364,22 @@ describe('AppScrollJump.vue', () => {
     await nextTick()
 
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
-    await new Promise(done => setTimeout(done, 60))
+    await new Promise(done => setTimeout(done, 80))
     await nextTick()
 
     const scrollToMock = el.scrollTo as unknown as ReturnType<typeof vi.fn>
+    expect(Math.abs(el.scrollTop - (el.scrollHeight - el.clientHeight))).toBeLessThanOrEqual(2)
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')!.click()
+    await new Promise(done => setTimeout(done, 80))
+    await nextTick()
+
+    expect(el.scrollTop).toBe(0)
     const behaviors = scrollToMock.mock.calls.map(
       call => (call[0] as ScrollToOptions | undefined)?.behavior
     )
-    expect(behaviors.length).toBeGreaterThanOrEqual(1)
+    expect(behaviors.length).toBeGreaterThanOrEqual(2)
     expect(behaviors.every(b => b === 'auto')).toBe(true)
-    expect(Math.abs(el.scrollTop - (el.scrollHeight - el.clientHeight))).toBeLessThanOrEqual(2)
   })
 
   it('分页置底：用户滚轮中断续载，不抢滚动位置', async () => {

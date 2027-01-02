@@ -587,14 +587,80 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     const { scrollToSpy, getScrollTop, getScrollHeight } = bindVirtualScrollGeometry(scrollEl)
 
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
-    await flushFrames(6)
+    await flushFrames(8)
+
+    expect(Math.abs(getScrollTop() - (getScrollHeight() - CLIENT_HEIGHT))).toBeLessThanOrEqual(2)
+    expect(root.querySelector('[data-memory-item-id="item-599"]')).toBeTruthy()
+
+    // 同用例再点置顶，断言 reduced-motion 下置顶同样瞬时到 0、零 smooth
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')!.click()
+    await flushFrames(8)
 
     const behaviors = scrollToSpy.mock.calls.map(
       call => (call[0] as ScrollToOptions | undefined)?.behavior
     )
-    expect(behaviors.length).toBeGreaterThanOrEqual(1)
+    expect(behaviors.length).toBeGreaterThanOrEqual(2)
     expect(behaviors.every(b => b === 'auto')).toBe(true)
+    expect(getScrollTop()).toBe(0)
+    expect(root.querySelector('[data-memory-item-id="item-0"]')).toBeTruthy()
+  })
+
+  it('从底部置顶：对称预定位到 1×clientHeight 再平滑到 0，与置底同参且最终 scrollTop=0', async () => {
+    const { APP_SCROLL_JUMP_SMOOTH_SEGMENT } = await import('@/ui/app-scroll-jump')
+    const rows = shallowRef<ExcerptVaultListRow[]>(makeRows(0, 600))
+    const loadMorePage = vi.fn(async () => undefined)
+
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(ExcerptVaultList, {
+            rows: rows.value,
+            detailExportMode: false,
+            selectedDetailExportIds: new Set<string>(),
+            detailExportSelectionRevision: 0,
+            hasMore: false,
+            loadingMore: false,
+            totalCount: 600,
+            listResetKey: 'all:',
+            loadMorePage
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    const scrollEl = root.querySelector<HTMLElement>('.excerpt-vault-scroll')!
+    const { scrollToSpy, getScrollTop, getScrollHeight } = bindVirtualScrollGeometry(scrollEl)
+
+    // 先置底到达真底部
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
+    await flushFrames(8)
+    const bottomCalls = [...scrollToSpy.mock.calls]
     expect(Math.abs(getScrollTop() - (getScrollHeight() - CLIENT_HEIGHT))).toBeLessThanOrEqual(2)
-    expect(root.querySelector('[data-memory-item-id="item-599"]')).toBeTruthy()
+    const bottomPreStageTop = (bottomCalls[0]?.[0] as ScrollToOptions | undefined)?.top ?? -1
+    const bottomSmoothDistance = getScrollHeight() - CLIENT_HEIGHT - bottomPreStageTop
+    expect(bottomSmoothDistance).toBe(
+      CLIENT_HEIGHT * APP_SCROLL_JUMP_SMOOTH_SEGMENT.preStageViewportMultiplier
+    )
+
+    // 清空记录，再从底部点置顶
+    scrollToSpy.mockClear()
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')!.click()
+    await flushFrames(8)
+
+    const topCalls = scrollToSpy.mock.calls.map(call => call[0] as ScrollToOptions)
+    // 1) 瞬时预定位到 1×clientHeight（与置底平滑段距离完全相同）
+    expect(topCalls[0]).toEqual({
+      top: CLIENT_HEIGHT * APP_SCROLL_JUMP_SMOOTH_SEGMENT.preStageViewportMultiplier,
+      behavior: 'auto'
+    })
+    // 2) 平滑滚到 0
+    expect(topCalls[1]).toEqual({ top: 0, behavior: 'smooth' })
+    expect(topCalls[0]!.top).toBe(bottomSmoothDistance)
+    expect(getScrollTop()).toBe(0)
+    expect(root.querySelector('[data-memory-item-id="item-0"]')).toBeTruthy()
   })
 })

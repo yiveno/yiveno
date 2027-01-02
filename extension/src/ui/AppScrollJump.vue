@@ -22,8 +22,7 @@ import {
   resolveScrollProgress,
   resolveScrollProgressDashLength,
   runPaginatedJumpToBottom,
-  scrollAppJumpTargetToBottom,
-  scrollAppJumpTargetToTop,
+  scrollAppJumpTargetToTopSmooth,
   scrollAppJumpTargetToTrueBottom,
   scrollAppJumpTargetToTrueBottomSmooth,
   type AppScrollJumpTarget,
@@ -343,15 +342,6 @@ onUnmounted(() => {
   teardownProgressObservers()
 })
 
-function handleJumpTop(): void {
-  abortBottomLoad()
-  scrollAppJumpTargetToTop(props.target)
-  emit('jumpTop')
-  requestAnimationFrame(() => {
-    syncProgress()
-  })
-}
-
 async function waitForVirtualLayoutSettle(): Promise<void> {
   await nextTick()
   await new Promise<void>(resolve => {
@@ -364,42 +354,57 @@ async function waitForVirtualLayoutSettle(): Promise<void> {
   await nextTick()
 }
 
+async function handleJumpTop(): Promise<void> {
+  abortBottomLoad()
+  const controller = new AbortController()
+  bottomLoadAbort = controller
+  bindManualAbortListeners(props.target)
+  try {
+    const reached = await scrollAppJumpTargetToTopSmooth(props.target, {
+      signal: controller.signal,
+      waitForLayout: waitForVirtualLayoutSettle
+    })
+    if (reached && !controller.signal.aborted) {
+      emit('jumpTop')
+    }
+  } finally {
+    if (bottomLoadAbort === controller) {
+      bottomLoadAbort = null
+      teardownManualAbortListeners()
+    }
+    requestAnimationFrame(() => {
+      syncProgress()
+    })
+  }
+}
+
 async function handleJumpBottom(): Promise<void> {
   if (loadingToBottom.value) {
     return
   }
+  // 点置底中止进行中的置顶或前一次置底平滑段
+  abortBottomLoad()
   if (!props.hasMore || !props.loadMorePage) {
-    if (props.loadMorePage) {
-      if (bottomLoadAbort) {
-        abortBottomLoad()
+    const controller = new AbortController()
+    bottomLoadAbort = controller
+    bindManualAbortListeners(props.target)
+    try {
+      const reached = await scrollAppJumpTargetToTrueBottomSmooth(props.target, {
+        signal: controller.signal,
+        waitForLayout: waitForVirtualLayoutSettle
+      })
+      if (reached && !controller.signal.aborted) {
+        emit('jumpBottom')
       }
-      const controller = new AbortController()
-      bottomLoadAbort = controller
-      bindManualAbortListeners(props.target)
-      try {
-        const reached = await scrollAppJumpTargetToTrueBottomSmooth(props.target, {
-          signal: controller.signal,
-          waitForLayout: waitForVirtualLayoutSettle
-        })
-        if (reached && !controller.signal.aborted) {
-          emit('jumpBottom')
-        }
-      } finally {
-        if (bottomLoadAbort === controller) {
-          bottomLoadAbort = null
-          teardownManualAbortListeners()
-        }
-        requestAnimationFrame(() => {
-          syncProgress()
-        })
+    } finally {
+      if (bottomLoadAbort === controller) {
+        bottomLoadAbort = null
+        teardownManualAbortListeners()
       }
-      return
+      requestAnimationFrame(() => {
+        syncProgress()
+      })
     }
-    scrollAppJumpTargetToBottom(props.target)
-    emit('jumpBottom')
-    requestAnimationFrame(() => {
-      syncProgress()
-    })
     return
   }
 
