@@ -66,6 +66,13 @@ function createdMs(match: RecallMatch): number {
  * （完全重复时以创建时间唯一决胜，取最晚那条。）
  */
 export function compareRecallDuplicateMembers(a: RecallMatch, b: RecallMatch): number {
+  if (
+    a.deliveryOrderTier !== undefined &&
+    b.deliveryOrderTier !== undefined &&
+    a.deliveryOrderTier !== b.deliveryOrderTier
+  ) {
+    return a.deliveryOrderTier - b.deliveryOrderTier
+  }
   if (b.score !== a.score) {
     return b.score - a.score
   }
@@ -163,7 +170,8 @@ function stripDuplicateGroup(match: RecallMatch): RecallMatch {
     score: match.score,
     matchedFields: match.matchedFields,
     ...(match.noteProvenance ? { noteProvenance: match.noteProvenance } : {}),
-    ...(match.evidence ? { evidence: match.evidence } : {})
+    ...(match.evidence ? { evidence: match.evidence } : {}),
+    ...(match.deliveryOrderTier !== undefined ? { deliveryOrderTier: match.deliveryOrderTier } : {})
   }
 }
 

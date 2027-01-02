@@ -948,21 +948,31 @@ export function recallMatchesByConstraintNeighborhood(
   }
 
   // Q3：同层 savedAt 近因；同分以 id tie-break
-  // I5：对冲类型有证据层排在无证据层之前（deliveryOrderTier 保序，下游不得冲毁）
+  // 1-102-3：firm 类型按软证据分层（tier0 软证据 / tier1 carrier-only），与 I5 hedged 证据层正交并存
+  // 排序键序：firm 证据 tier → hedged 证据 tier → soft 时间窗内 → savedAt 近因 → id tie-break
+  const FIRM_TYPE_EVIDENCE_TIER = 0
+  const FIRM_TYPE_CARRIER_ONLY_TIER = 1
   const HEDGED_TYPE_EVIDENCE_TIER = 0
   const HEDGED_TYPE_NO_EVIDENCE_TIER = 1
+  const firmEvidenceTierOf = (item: MemoryItem): number =>
+    firmTypes.some(type => memoryItemMatchesObjectType(item, type))
+      ? FIRM_TYPE_EVIDENCE_TIER
+      : FIRM_TYPE_CARRIER_ONLY_TIER
+  const hedgedEvidenceTierOf = (item: MemoryItem): number =>
+    hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
+      ? HEDGED_TYPE_EVIDENCE_TIER
+      : HEDGED_TYPE_NO_EVIDENCE_TIER
   const ranked = pool.toSorted((left, right) => {
+    if (firmTypes.length > 0) {
+      const firmDiff = firmEvidenceTierOf(left) - firmEvidenceTierOf(right)
+      if (firmDiff !== 0) {
+        return firmDiff
+      }
+    }
     if (hedgedTypes.length > 0) {
-      const leftType = hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(left, type))
-        ? 1
-        : 0
-      const rightType = hedgedTypes.some(type =>
-        memoryItemMatchesObjectTypeForHardGate(right, type)
-      )
-        ? 1
-        : 0
-      if (rightType !== leftType) {
-        return rightType - leftType
+      const hedgedDiff = hedgedEvidenceTierOf(left) - hedgedEvidenceTierOf(right)
+      if (hedgedDiff !== 0) {
+        return hedgedDiff
       }
     }
     if (range && softTimeRank) {
@@ -998,15 +1008,15 @@ export function recallMatchesByConstraintNeighborhood(
         score - CONSTRAINT_OUT_OF_RANGE_SCORE_PENALTY
       )
     }
-    const hasTypeEvidence =
+    const hasFirmSoftEvidence =
+      firmTypes.length > 0 && firmTypes.some(type => memoryItemMatchesObjectType(item, type))
+    const hasHedgedTypeEvidence =
       hedgedTypes.length > 0 &&
       hedgedTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
-    const firmOnly =
-      firmTypes.length > 0 &&
-      firmTypes.some(type => memoryItemMatchesObjectTypeForHardGate(item, type))
-    // 类型解释诚实：仅真实类型证据才挂 constraint_neighborhood（Fits this type）
+    const hasAnyTypeConstraint = firmTypes.length > 0 || hedgedTypes.length > 0
+    // 类型解释诚实：无类型纯时间邻域照旧；有类型约束时仅真实类型证据才挂 constraint_neighborhood（Fits this type）
     const matchedFields =
-      hasTypeEvidence || firmOnly || hedgedTypes.length === 0
+      !hasAnyTypeConstraint || hasFirmSoftEvidence || hasHedgedTypeEvidence
         ? ([
             'constraint_neighborhood',
             ...(softOutOfRange ? (['time_soft_out_of_range'] as const) : [])
@@ -1014,17 +1024,23 @@ export function recallMatchesByConstraintNeighborhood(
         : softOutOfRange
           ? (['time_soft_out_of_range'] as string[])
           : ([] as string[])
+    const firmTier = hasFirmSoftEvidence ? FIRM_TYPE_EVIDENCE_TIER : FIRM_TYPE_CARRIER_ONLY_TIER
+    const hedgedTier = hasHedgedTypeEvidence
+      ? HEDGED_TYPE_EVIDENCE_TIER
+      : HEDGED_TYPE_NO_EVIDENCE_TIER
+    const deliveryOrderTier =
+      firmTypes.length > 0 && hedgedTypes.length > 0
+        ? firmTier * 2 + hedgedTier
+        : firmTypes.length > 0
+          ? firmTier
+          : hedgedTypes.length > 0
+            ? hedgedTier
+            : undefined
     return {
       item,
       score,
       matchedFields,
-      ...(hedgedTypes.length > 0
-        ? {
-            deliveryOrderTier: hasTypeEvidence
-              ? HEDGED_TYPE_EVIDENCE_TIER
-              : HEDGED_TYPE_NO_EVIDENCE_TIER
-          }
-        : {})
+      ...(deliveryOrderTier !== undefined ? { deliveryOrderTier } : {})
     }
   })
 }
@@ -1359,6 +1375,11 @@ export function recallByKeywordWithParsedClue(
       if (!topicResult.topicSkipped && topicResult.topicMatches.length > 0) {
         const merged = mergeTopicLookupWithKeywordMatches(constraintMatches, topicResult)
         const sorted = merged.sort((left, right) => {
+          const tierLeft = left.deliveryOrderTier
+          const tierRight = right.deliveryOrderTier
+          if (tierLeft !== undefined && tierRight !== undefined && tierLeft !== tierRight) {
+            return tierLeft - tierRight
+          }
           if (right.score !== left.score) return right.score - left.score
           return right.item.updatedAt.localeCompare(left.item.updatedAt)
         })

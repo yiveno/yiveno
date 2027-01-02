@@ -213,6 +213,8 @@ function dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
 
 /**
  * 类型代选占首：头名若是摘录（含 auto_extract）且池内有合格非摘录 → 换非摘录最优为头。
+ * 证据优先（1-102-3）：候选 deliveryOrderTier 高于头名（更差证据层）时跳过，
+ * 缺失 tier 按同层处理（维持无 tier 旧行为）；无合格候选则头名不动。
  * 摘录仅可补位；**不**整池重排（半读主题摘录金标不被无关书签整池压掉，只守占首）。
  */
 export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[]): RecallMatch[] {
@@ -223,7 +225,20 @@ export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[
   if (!isTypeSelectionExcerpt(head.item)) {
     return [...matches]
   }
-  const altIndex = matches.findIndex(match => !isTypeSelectionExcerpt(match.item))
+  const headTier = head.deliveryOrderTier
+  const altIndex = matches.findIndex((match, index) => {
+    if (index === 0 || isTypeSelectionExcerpt(match.item)) {
+      return false
+    }
+    if (
+      headTier !== undefined &&
+      match.deliveryOrderTier !== undefined &&
+      match.deliveryOrderTier > headTier
+    ) {
+      return false
+    }
+    return true
+  })
   if (altIndex <= 0) {
     return [...matches]
   }
@@ -472,7 +487,7 @@ export function applyFirstScreenDiversityRerank(
   const applyHostCap = hostsInPool.size >= 2 && clue.length > 0
 
   const firstScreen: RecallMatch[] = [head]
-  const overflow: RecallMatch[] = []
+  const remainingOverflow: RecallMatch[] = []
   const urlSeats = new Map<string, number>()
   const hostSeats = new Map<string, number>()
 
@@ -485,48 +500,79 @@ export function applyFirstScreenDiversityRerank(
     hostSeats.set(headHost, 1)
   }
 
-  for (const candidate of rest) {
-    if (firstScreen.length >= pageSize) {
-      overflow.push(candidate)
-      continue
+  // 有 deliveryOrderTier 时按层分桶推进：先填完本层（含本层回填），禁止跨层抬升低证据层挤掉高证据层。
+  const hasTier = ordered.some(match => match.deliveryOrderTier !== undefined)
+  const tierBuckets: RecallMatch[][] = []
+  if (!hasTier) {
+    if (rest.length > 0) {
+      tierBuckets.push(rest)
     }
-    const url = recallItemDiversityCanonicalUrl(candidate.item)
-    const host = recallItemDiversityHost(candidate.item)
-    let blocked = false
-    if (url && (urlSeats.get(url) ?? 0) >= 1) {
-      blocked = true
-    }
-    if (
-      !blocked &&
-      applyHostCap &&
-      host &&
-      !clueExplicitlyContainsDiversityHost(clue, host) &&
-      (hostSeats.get(host) ?? 0) >= 2
-    ) {
-      blocked = true
-    }
-    if (blocked) {
-      overflow.push(candidate)
-      continue
-    }
-    firstScreen.push(candidate)
-    if (url) {
-      urlSeats.set(url, (urlSeats.get(url) ?? 0) + 1)
-    }
-    if (host) {
-      hostSeats.set(host, (hostSeats.get(host) ?? 0) + 1)
+  } else {
+    let currentTier: number | undefined
+    for (const candidate of rest) {
+      const tier = candidate.deliveryOrderTier ?? Number.MAX_SAFE_INTEGER
+      if (tierBuckets.length === 0 || tier !== currentTier) {
+        tierBuckets.push([candidate])
+        currentTier = tier
+      } else {
+        tierBuckets[tierBuckets.length - 1]!.push(candidate)
+      }
     }
   }
 
-  // 异族不足 5：按溢出原序回填满首屏（允许同族）
-  const remainingOverflow: RecallMatch[] = []
-  for (const candidate of overflow) {
-    if (firstScreen.length < pageSize) {
+  for (const bucket of tierBuckets) {
+    const tierOverflow: RecallMatch[] = []
+    for (const candidate of bucket) {
+      if (firstScreen.length >= pageSize) {
+        tierOverflow.push(candidate)
+        continue
+      }
+      const url = recallItemDiversityCanonicalUrl(candidate.item)
+      const host = recallItemDiversityHost(candidate.item)
+      let blocked = false
+      if (url && (urlSeats.get(url) ?? 0) >= 1) {
+        blocked = true
+      }
+      if (
+        !blocked &&
+        applyHostCap &&
+        host &&
+        !clueExplicitlyContainsDiversityHost(clue, host) &&
+        (hostSeats.get(host) ?? 0) >= 2
+      ) {
+        blocked = true
+      }
+      if (blocked) {
+        tierOverflow.push(candidate)
+        continue
+      }
       firstScreen.push(candidate)
-    } else {
-      remainingOverflow.push(candidate)
+      if (url) {
+        urlSeats.set(url, (urlSeats.get(url) ?? 0) + 1)
+      }
+      if (host) {
+        hostSeats.set(host, (hostSeats.get(host) ?? 0) + 1)
+      }
+    }
+
+    // 异族不足 5：先按本层溢出原序回填满首屏（允许同族），再进入下一层
+    for (const candidate of tierOverflow) {
+      if (firstScreen.length < pageSize) {
+        firstScreen.push(candidate)
+        const url = recallItemDiversityCanonicalUrl(candidate.item)
+        const host = recallItemDiversityHost(candidate.item)
+        if (url) {
+          urlSeats.set(url, (urlSeats.get(url) ?? 0) + 1)
+        }
+        if (host) {
+          hostSeats.set(host, (hostSeats.get(host) ?? 0) + 1)
+        }
+      } else {
+        remainingOverflow.push(candidate)
+      }
     }
   }
+
   return [...firstScreen, ...remainingOverflow]
 }
 
