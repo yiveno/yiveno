@@ -73,7 +73,33 @@ type MockState = {
 
 function createUpsertMockClient(state: MockState) {
   return {
-    from(_table: string) {
+    from(table: string) {
+      if (table === 'purged_tombstones') {
+        return {
+          select(_cols: string) {
+            return {
+              eq(_col: string, _val: string) {
+                return {
+                  in(_inCol: string, _vals: string[]) {
+                    return Promise.resolve({ data: [], error: null })
+                  }
+                }
+              }
+            }
+          },
+          delete() {
+            return {
+              eq(_col: string, _val: string) {
+                return {
+                  in(_inCol: string, _vals: string[]) {
+                    return Promise.resolve({ error: null })
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
       return {
         select(_cols: string) {
           return {

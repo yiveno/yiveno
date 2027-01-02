@@ -176,6 +176,10 @@ function createMediaMock(state: MediaState) {
               if (eqState != null && blob.state !== eqState) continue
               Object.assign(blob, rowUpdate)
             }
+            if (table === 'purged_tombstones') {
+              resolve({ data: [], count: null, error: null })
+              return
+            }
             resolve({ data: null, count: null, error: null })
             return
           }

@@ -18,7 +18,12 @@ import {
   getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
 import { clearAccountBinding } from '@/infrastructure/identity/local-profile-service'
-import { getSyncPrefs, resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
+import {
+  getSyncPrefs,
+  patchSyncPrefs,
+  resetSyncPrefsToDefault
+} from '@/infrastructure/identity/sync-prefs-service'
+import { reportSyncDeviceWatermark } from '@/infrastructure/messaging/memory-sync-api-client'
 
 export { flushAccountExcerptsToCloud }
 import {
@@ -46,6 +51,41 @@ export async function requireAccessToken(): Promise<{
     return { accessToken: device.deviceToken, userId: device.userId }
   }
   return null
+}
+
+/**
+ * 解析设备水位上报用 device_id：优先复用 device token 身份，缺失时生成持久 UUID 存入 syncPrefs。
+ */
+export async function resolveSyncDeviceId(): Promise<string> {
+  const device = await getDeviceSession()
+  if (device?.deviceId) {
+    return device.deviceId
+  }
+  const prefs = await getSyncPrefs()
+  if (prefs.syncDeviceId) {
+    return prefs.syncDeviceId
+  }
+  const generated = crypto.randomUUID()
+  await patchSyncPrefs({ syncDeviceId: generated })
+  return generated
+}
+
+/**
+ * pull 成功后尽力上报设备确认水位（失败仅告警，不阻断主同步链路）。
+ */
+export async function reportSyncDeviceWatermarkBestEffort(
+  accessToken: string,
+  lastPullWatermark: string
+): Promise<void> {
+  try {
+    const deviceId = await resolveSyncDeviceId()
+    await reportSyncDeviceWatermark(accessToken, {
+      deviceId,
+      lastPullWatermark
+    })
+  } catch (error) {
+    logger.warn('MemorySync', '上报设备 pull 水位失败（不阻断同步）', error)
+  }
 }
 
 export function parseCloudItems(rawItems: MemoryItem[]): MemoryItem[] {

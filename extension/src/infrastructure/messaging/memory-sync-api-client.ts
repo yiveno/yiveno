@@ -360,12 +360,16 @@ export const MEMORY_SYNC_PUSH_BATCH_SIZE = 200 as const
 export async function pushRemoteMemoryItemsHttpBatch(
   accessToken: string,
   items: readonly MemoryItem[]
-): Promise<{ written: number }> {
+): Promise<{ written: number; rejectedPurgedCount?: number; rejectedPurgedIds?: string[] }> {
   if (items.length === 0) {
-    return { written: 0 }
+    return { written: 0, rejectedPurgedCount: 0 }
   }
   const slice = items.map(stripLocalOnlyClueFieldsForCloud)
-  return memorySyncFetch<{ written: number }>('/push', accessToken, {
+  return memorySyncFetch<{
+    written: number
+    rejectedPurgedCount?: number
+    rejectedPurgedIds?: string[]
+  }>('/push', accessToken, {
     method: 'POST',
     body: JSON.stringify({ items: slice })
   })
@@ -416,24 +420,30 @@ export async function replaceRemoteWithLocalItems(
   accessToken: string,
   items: MemoryItem[],
   options: { allowDestructiveShrink?: boolean } = {}
-): Promise<{ backupId: string; written: number }> {
+): Promise<{
+  backupId: string
+  written: number
+  rejectedPurgedCount?: number
+  rejectedPurgedIds?: string[]
+}> {
   const startedAt = flowStart('MemorySync', 'replace 云端（本机为准）', {
     count: items.length,
     allowDestructiveShrink: options.allowDestructiveShrink === true
   })
   try {
     const cloudItems = items.map(stripLocalOnlyClueFieldsForCloud)
-    const data = await memorySyncFetch<{ backupId: string; written: number }>(
-      '/replace',
-      accessToken,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          items: cloudItems,
-          ...(options.allowDestructiveShrink === true ? { allowDestructiveShrink: true } : {})
-        })
-      }
-    )
+    const data = await memorySyncFetch<{
+      backupId: string
+      written: number
+      rejectedPurgedCount?: number
+      rejectedPurgedIds?: string[]
+    }>('/replace', accessToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        items: cloudItems,
+        ...(options.allowDestructiveShrink === true ? { allowDestructiveShrink: true } : {})
+      })
+    })
     flowOk('MemorySync', 'replace 云端（本机为准）', startedAt, data)
     return data
   } catch (error) {
@@ -595,6 +605,50 @@ export async function pushRemoteSyncAssets(
     return { written: data.written }
   } catch (error) {
     flowFail('MemorySync', 'push 云端 asset', startedAt, error)
+    throw error
+  }
+}
+
+export type ReportSyncDeviceWatermarkResult = {
+  ownerId: string
+  deviceId: string
+  lastPullWatermark: string
+  lastSeenAt: string
+}
+
+/**
+ * 上报当前设备的云端 pull 确认水位（供云端墓碑回收确认）。
+ */
+export async function reportSyncDeviceWatermark(
+  accessToken: string,
+  payload: {
+    deviceId?: string
+    lastPullWatermark: string
+  }
+): Promise<ReportSyncDeviceWatermarkResult> {
+  const startedAt = flowStart('MemorySync', '上报设备 pull 水位', {
+    hasDeviceId: Boolean(payload.deviceId),
+    lastPullWatermark: payload.lastPullWatermark
+  })
+  try {
+    const data = await memorySyncFetch<ReportSyncDeviceWatermarkResult>(
+      '/device/watermark',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(payload.deviceId ? { deviceId: payload.deviceId } : {}),
+          lastPullWatermark: payload.lastPullWatermark
+        })
+      }
+    )
+    flowOk('MemorySync', '上报设备 pull 水位', startedAt, {
+      deviceId: data.deviceId,
+      lastPullWatermark: data.lastPullWatermark
+    })
+    return data
+  } catch (error) {
+    flowFail('MemorySync', '上报设备 pull 水位', startedAt, error)
     throw error
   }
 }

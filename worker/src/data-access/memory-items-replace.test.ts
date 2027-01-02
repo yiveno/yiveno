@@ -86,6 +86,33 @@ type MockState = {
 function createReplaceMockClient(state: MockState) {
   return {
     from(table: string) {
+      if (table === 'purged_tombstones') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  in() {
+                    return Promise.resolve({ data: [], error: null })
+                  }
+                }
+              }
+            }
+          },
+          delete() {
+            return {
+              eq() {
+                return {
+                  in() {
+                    return Promise.resolve({ error: null })
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
       if (table === 'memory_sync_backups') {
         return {
           insert(payload: unknown) {

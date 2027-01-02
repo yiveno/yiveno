@@ -5,6 +5,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from '../data-access/supabase'
+import {
+  checkPurgedTombstones,
+  deletePurgedTombstones,
+  purgedKeyForMemoryItem
+} from './purged-tombstones'
 import { deleteAllMediaDataForOwner, tombstoneMediaRefsForMemoryItems } from './sync-media'
 import { deleteAllSyncAssetsForOwner } from './sync-assets'
 import { deleteAllMediaObjectsForOwner } from '../services/media/r2-presign'
@@ -505,16 +510,58 @@ function sleepMs(ms: number): Promise<void> {
 
 type UpsertClient = NonNullable<ReturnType<typeof requireClient>>
 
+export type UpsertMemoryItemsResult = {
+  written: number
+  rejectedPurgedCount: number
+  rejectedPurgedIds: string[]
+}
+
+type OneBatchUpsertOutcome = {
+  written: number
+  rejectedPurgedIds: string[]
+}
+
 /**
- * 单批：读现有 updated_at → 条件守卫 → upsert。
- * 返回本批实际写入条数（跳过 stale 不计）。
+ * 单批：查防复活账本 → 读现有 updated_at → 条件守卫 → upsert → 清合法重建账本行。
+ * 返回本批实际写入条数与被账本拒绝的 id 列表。
  */
 async function upsertMemoryItemsOneBatch(
   supabase: UpsertClient,
   slice: MemoryItem[],
   offset: number
-): Promise<number> {
-  const ids = slice.map(item => item.id)
+): Promise<OneBatchUpsertOutcome> {
+  const byOwner = new Map<string, MemoryItem[]>()
+  for (const item of slice) {
+    const list = byOwner.get(item.ownerId) ?? []
+    list.push(item)
+    byOwner.set(item.ownerId, list)
+  }
+  const rejectedPurgedSet = new Set<string>()
+  const recreatedByOwner = new Map<string, string[]>()
+  for (const [ownerId, ownerSlice] of byOwner) {
+    const ledgerCheck = await checkPurgedTombstones(
+      supabase,
+      ownerId,
+      ownerSlice.map(item => ({
+        itemId: purgedKeyForMemoryItem(item.id),
+        updatedAt: item.updatedAt
+      }))
+    )
+    for (const id of ledgerCheck.rejectedIds) {
+      rejectedPurgedSet.add(id)
+    }
+    if (ledgerCheck.recreatedIds.length > 0) {
+      recreatedByOwner.set(ownerId, ledgerCheck.recreatedIds)
+    }
+  }
+
+  const rejectedPurgedIds = [...rejectedPurgedSet]
+  const survivingSlice = slice.filter(item => !rejectedPurgedSet.has(item.id))
+  if (survivingSlice.length === 0) {
+    return { written: 0, rejectedPurgedIds }
+  }
+
+  const ids = survivingSlice.map(item => item.id)
   const { data: existingRows, error: existingError } = await supabase
     .from('memory_items')
     .select('id, owner_id, updated_at')
@@ -545,7 +592,7 @@ async function upsertMemoryItemsOneBatch(
       })
     }
   }
-  const accepted = slice.filter(item => {
+  const accepted = survivingSlice.filter(item => {
     const existing = existingById.get(item.id)
     if (existing == null) {
       return true
@@ -561,7 +608,7 @@ async function upsertMemoryItemsOneBatch(
     return item.updatedAt >= existing.updatedAt
   })
   if (accepted.length === 0) {
-    return 0
+    return { written: 0, rejectedPurgedIds }
   }
   const rows = accepted.map(item => memoryItemToRow(item))
   const { error } = await supabase.from('memory_items').upsert(rows, { onConflict: 'id' })
@@ -573,7 +620,16 @@ async function upsertMemoryItemsOneBatch(
     })
     throw new Error(error.message || 'memory_upsert_failed')
   }
-  return accepted.length
+
+  const acceptedIdSet = new Set(accepted.map(item => item.id))
+  for (const [ownerId, recreatedIds] of recreatedByOwner) {
+    const writtenRecreated = recreatedIds.filter(id => acceptedIdSet.has(id))
+    if (writtenRecreated.length > 0) {
+      await deletePurgedTombstones(supabase, ownerId, writtenRecreated)
+    }
+  }
+
+  return { written: accepted.length, rejectedPurgedIds }
 }
 
 /**
@@ -584,7 +640,7 @@ async function upsertMemoryItemsOneBatchWithRetry(
   slice: MemoryItem[],
   offset: number,
   options: { maxRetries: number; sleep?: (ms: number) => Promise<void> }
-): Promise<number> {
+): Promise<OneBatchUpsertOutcome> {
   const sleep = options.sleep ?? sleepMs
   let lastDetail = 'memory_upsert_failed'
   for (let attempt = 0; attempt <= options.maxRetries; attempt += 1) {
@@ -602,19 +658,22 @@ async function upsertMemoryItemsOneBatchWithRetry(
         }
         // 超限不重试同尺寸：对半拆小顺序执行
         const mid = Math.ceil(slice.length / 2)
-        const leftWritten = await upsertMemoryItemsOneBatchWithRetry(
+        const left = await upsertMemoryItemsOneBatchWithRetry(
           supabase,
           slice.slice(0, mid),
           offset,
           options
         )
-        const rightWritten = await upsertMemoryItemsOneBatchWithRetry(
+        const right = await upsertMemoryItemsOneBatchWithRetry(
           supabase,
           slice.slice(mid),
           offset + mid,
           options
         )
-        return leftWritten + rightWritten
+        return {
+          written: left.written + right.written,
+          rejectedPurgedIds: [...left.rejectedPurgedIds, ...right.rejectedPurgedIds]
+        }
       }
       if (attempt >= options.maxRetries) {
         throw err
@@ -634,11 +693,11 @@ async function upsertMemoryItemsOneBatchWithRetry(
 }
 
 /**
- * Upsert 批量 MemoryItem（调用方已校验 owner）；按 ≤200 批切开顺序执行。
- * 条件守卫：云端已有行且 existing.updated_at > incoming.updated_at → 跳过（旧编辑不覆新值）。
- * 单批失败只重试该批；已成功批落库；再失败抛 MemoryUpsertPartialError（confirmedCount=已确认前缀）。
+ * Upsert 批量 MemoryItem（含防复活账本明示结果）；按 ≤200 批切开顺序执行。
+ * 条件守卫：防复活账本命中且 updatedAt <= deleted_at → 拒绝写入并明示计数；
+ * 云端已有行且 existing.updated_at > incoming.updated_at → 跳过（旧编辑不覆新值）。
  */
-export async function upsertMemoryItems(
+export async function upsertMemoryItemsWithDetails(
   env: Env,
   items: MemoryItem[],
   options: {
@@ -649,9 +708,9 @@ export async function upsertMemoryItems(
     /** 覆盖 sleep（仅测试注入用） */
     sleep?: (ms: number) => Promise<void>
   } = {}
-): Promise<number> {
+): Promise<UpsertMemoryItemsResult> {
   if (items.length === 0) {
-    return 0
+    return { written: 0, rejectedPurgedCount: 0, rejectedPurgedIds: [] }
   }
 
   const supabase = requireClient(env)
@@ -667,14 +726,16 @@ export async function upsertMemoryItems(
 
   let written = 0
   let confirmedCount = 0
+  const rejectedPurgedIds: string[] = []
   for (let i = 0; i < items.length; i += effectiveBatchSize) {
     const slice = items.slice(i, i + effectiveBatchSize)
     try {
-      const batchWritten = await upsertMemoryItemsOneBatchWithRetry(supabase, slice, i, {
+      const batchResult = await upsertMemoryItemsOneBatchWithRetry(supabase, slice, i, {
         maxRetries,
         ...(options.sleep ? { sleep: options.sleep } : {})
       })
-      written += batchWritten
+      written += batchResult.written
+      rejectedPurgedIds.push(...batchResult.rejectedPurgedIds)
       confirmedCount += slice.length
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
@@ -706,13 +767,37 @@ export async function upsertMemoryItems(
   info('[MemorySync] upsert 成功', {
     requested: items.length,
     written,
-    skippedStale: items.length - written,
+    rejectedPurgedCount: rejectedPurgedIds.length,
+    skippedStale: items.length - written - rejectedPurgedIds.length,
     batches: Math.ceil(items.length / effectiveBatchSize)
   })
-  return written
+  return {
+    written,
+    rejectedPurgedCount: rejectedPurgedIds.length,
+    rejectedPurgedIds
+  }
 }
 
-/** 备份当前 owner 全集后硬删并写入新集合（整侧替换）。 */
+/**
+ * Upsert 批量 MemoryItem（兼容旧签名，仅返回写入条数）。
+ */
+export async function upsertMemoryItems(
+  env: Env,
+  items: MemoryItem[],
+  options: {
+    /** 覆盖默认批大小（仅测试注入用） */
+    batchSize?: number
+    /** 覆盖单批最大重试次数（仅测试注入用） */
+    maxRetries?: number
+    /** 覆盖 sleep（仅测试注入用） */
+    sleep?: (ms: number) => Promise<void>
+  } = {}
+): Promise<number> {
+  const result = await upsertMemoryItemsWithDetails(env, items, options)
+  return result.written
+}
+
+/** 备份当前 owner 全集后硬删并写入新集合（整侧替换；过防复活账本）。 */
 export async function replaceMemoryItems(
   env: Env,
   ownerId: string,
@@ -730,22 +815,45 @@ export async function replaceMemoryItems(
     /** 覆盖 upsert sleep（仅测试注入用） */
     upsertSleep?: (ms: number) => Promise<void>
   } = {}
-): Promise<{ backupId: string; written: number }> {
+): Promise<{
+  backupId: string
+  written: number
+  rejectedPurgedCount: number
+  rejectedPurgedIds: string[]
+}> {
   const supabase = requireClient(env)
+
+  // 防复活账本预筛：拒绝 updatedAt <= deleted_at 的已回收条目
+  const ledgerCheck = await checkPurgedTombstones(
+    supabase,
+    ownerId,
+    items.map(item => ({ itemId: purgedKeyForMemoryItem(item.id), updatedAt: item.updatedAt }))
+  )
+  const rejectedPurgedIds = [...ledgerCheck.rejectedIds]
+  const effectiveItems = items.filter(item => !ledgerCheck.rejectedIds.has(item.id))
 
   const snapshot = await listAllMemoryItemRowsForOwner(supabase, ownerId)
   // 服务端防呆：空本机不得整侧替换非空云端（扩展侧亦有门禁；双层）
-  if (items.length === 0 && snapshot.length > 0) {
-    info('[MemorySync] replace 拒绝空本机盖云', { ownerId, remoteCount: snapshot.length })
+  if (effectiveItems.length === 0 && snapshot.length > 0) {
+    info('[MemorySync] replace 拒绝空本机盖云', {
+      ownerId,
+      remoteCount: snapshot.length,
+      rejectedPurgedCount: rejectedPurgedIds.length
+    })
     throw new Error('empty_local_replace_denied')
   }
 
   // 缩量替换默认拒绝（合并 pull 失败时最常见灾难路径）
-  if (!options.allowDestructiveShrink && snapshot.length > 0 && items.length < snapshot.length) {
+  if (
+    !options.allowDestructiveShrink &&
+    snapshot.length > 0 &&
+    effectiveItems.length < snapshot.length
+  ) {
     info('[MemorySync] replace 拒绝缩量盖云', {
       ownerId,
       remoteCount: snapshot.length,
-      incomingCount: items.length
+      incomingCount: effectiveItems.length,
+      rejectedPurgedCount: rejectedPurgedIds.length
     })
     throw new Error('destructive_shrink_denied')
   }
@@ -770,8 +878,8 @@ export async function replaceMemoryItems(
 
   // 非破坏顺序：先 upsert 新集 → 校验条数 → 再删不在新集的旧行。
   // 中途 upsert 失败时云端旧集合仍完整（可能多出已写入的新 id，但旧行不丢）。
-  if (items.length > 0) {
-    await upsertMemoryItems(env, items, {
+  if (effectiveItems.length > 0) {
+    await upsertMemoryItemsWithDetails(env, effectiveItems, {
       ...(typeof options.upsertBatchSize === 'number'
         ? { batchSize: options.upsertBatchSize }
         : {}),
@@ -782,7 +890,7 @@ export async function replaceMemoryItems(
     })
   }
 
-  const incomingIds = [...new Set(items.map(item => item.id))]
+  const incomingIds = [...new Set(effectiveItems.map(item => item.id))]
   const verifyBatchSize = MEMORY_SYNC_IN_FILTER_BATCH_SIZE
   let verified = 0
   for (let i = 0; i < incomingIds.length; i += verifyBatchSize) {
@@ -834,11 +942,17 @@ export async function replaceMemoryItems(
   info('[MemorySync] replace 完成', {
     ownerId,
     backupId: backup.id,
-    written: items.length,
+    written: effectiveItems.length,
+    rejectedPurgedCount: rejectedPurgedIds.length,
     deletedStale: staleIds.length
   })
 
-  return { backupId: backup.id, written: items.length }
+  return {
+    backupId: backup.id,
+    written: effectiveItems.length,
+    rejectedPurgedCount: rejectedPurgedIds.length,
+    rejectedPurgedIds
+  }
 }
 
 /**

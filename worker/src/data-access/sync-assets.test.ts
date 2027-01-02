@@ -283,6 +283,11 @@ function createAssetMockClient(state: MockState) {
             return
           }
 
+          if (table === 'purged_tombstones') {
+            resolve({ data: [], count: null, error: null })
+            return
+          }
+
           resolve({ data: null, count: null, error: { message: `unknown_table:${table}` } })
         }
       }
@@ -459,7 +464,8 @@ describe('upsertSyncAssets', () => {
     expect(written).toEqual({
       writtenPreferences: 1,
       writtenBookmarkNotes: 1,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     expect(state.upsertPrefCalls).toBe(1)
     expect(state.upsertNoteCalls).toBe(1)

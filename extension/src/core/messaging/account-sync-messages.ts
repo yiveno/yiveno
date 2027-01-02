@@ -290,6 +290,8 @@ export type GetSyncStatusResponse =
       signedIn: boolean
       syncEnabled: boolean
       localCount: number
+      /** 当前账号 ownerId 下云同步面未回收软删墓碑数（开同步四象限判定用，防全删复活） */
+      localTombstoneCount?: number
       /** 当前账号 ownerId 下未软删条数（退出对话框用） */
       accountOwnerCount: number
       /** 本机 localProfileId 下未软删条数（退出对话框用） */

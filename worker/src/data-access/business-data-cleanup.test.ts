@@ -22,7 +22,8 @@ describe('business-data-cleanup', () => {
     const config = resolveCleanupRetentionConfig({} as Env)
     expect(config).toEqual({
       backupKeepPerOwner: 5,
-      softDeleteRetentionDays: 180
+      softDeleteRetentionDays: 180,
+      tombstoneRetentionDays: 90
     })
   })
 

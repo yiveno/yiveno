@@ -48,7 +48,11 @@ import {
   MemorySyncPushPartialTransientError,
   pushRemoteMemoryItemsResilient
 } from '@/infrastructure/messaging/memory-sync-push-resilient'
-import { parseCloudItems, requireAccessToken } from '@/background/handlers/account-sync-shared'
+import {
+  parseCloudItems,
+  reportSyncDeviceWatermarkBestEffort,
+  requireAccessToken
+} from '@/background/handlers/account-sync-shared'
 
 import { loadLocalItemsForIncrementalSync } from '@/background/handlers/account-sync-merge-handlers'
 import {
@@ -468,6 +472,29 @@ export async function runIncrementalMemorySync(generation: {
       clearBackoff: !skipPushDueToBackoff,
       clearLastPullCursor: pullCompleted && !pullTransientError
     })
+
+    // pull 成功后上报设备确认水位（供云端墓碑回收判定；尽力上报，失败不阻断同步）
+    if (pullCompleted && !pullTransientError) {
+      await reportSyncDeviceWatermarkBestEffort(token.accessToken, nextPulledAt ?? now)
+    }
+
+    // 本地墓碑回收：仅在同步成功且存在确认上云水位时清理超留存期且 updatedAt <= lastPushedAt 的墓碑
+    if (nextPushedAt && !skipPushDueToBackoff) {
+      try {
+        const pruned = await memoryItemRepository.pruneConfirmedLocalTombstones(binding.accountId, {
+          lastPushedAt: nextPushedAt
+        })
+        if (pruned.prunedCount > 0) {
+          logger.info('MemorySync', '本地已确认墓碑回收完成', {
+            ownerId: binding.accountId,
+            prunedCount: pruned.prunedCount,
+            skippedUnpushedCount: pruned.skippedUnpushedCount
+          })
+        }
+      } catch (pruneError) {
+        logger.warn('MemorySync', '本地墓碑回收失败（不阻断同步）', pruneError)
+      }
+    }
 
     // 摘录增量成功后串行跑偏好 asset；本轮单次、失败不回滚摘录水位，但须以部分失败落定（禁止冒充全成功）
     let assetOk = true

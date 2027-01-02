@@ -125,6 +125,8 @@ export type Env = Cloudflare.Env & {
   CLEANUP_MEMORY_SYNC_BACKUPS_KEEP?: string
   /** subscriptions / payment_records 软删保留天数。 */
   CLEANUP_SOFT_DELETE_RETENTION_DAYS?: string
+  /** memory_items / asset / media 墓碑保留天数（默认 90 天）。 */
+  CLEANUP_TOMBSTONE_RETENTION_DAYS?: string
   /**
    * 匿名 Auth 清理 dry-run：未设或非 `"false"` = 只记日志不删；
    * 显式 `"false"` 才撤 KV + Admin deleteUser。

@@ -7,6 +7,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from '../data-access/supabase'
+import {
+  checkPurgedTombstones,
+  deletePurgedTombstones,
+  purgedKeyForBookmarkNote,
+  purgedKeyForNoteEntry,
+  purgedKeyForPreference
+} from './purged-tombstones'
 import { MEMORY_SYNC_IN_FILTER_BATCH_SIZE, MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
 import type { BookmarkNoteAsset, NoteEntryAsset, UserPreferenceAsset } from '../schemas/sync-asset'
 import { getMediaAssetStatusFields } from './sync-media'
@@ -351,6 +358,7 @@ export async function upsertSyncAssets(
   writtenPreferences: number
   writtenBookmarkNotes: number
   writtenNoteEntries: number
+  rejectedPurgedCount: number
 }> {
   const supabase = requireClient(env)
   const batchSize =
@@ -359,36 +367,51 @@ export async function upsertSyncAssets(
       : MEMORY_SYNC_IN_FILTER_BATCH_SIZE
 
   let writtenPreferences = 0
+  let rejectedPurgedCount = 0
   if (input.preference) {
     const incoming = input.preference
-    const { data: existingPref, error: prefReadError } = await supabase
-      .from('user_preferences')
-      .select('owner_id, updated_at')
-      .eq('owner_id', incoming.ownerId)
-      .maybeSingle()
-    if (prefReadError) {
-      logErrorMessage('[SyncAsset] upsert 读偏好失败', { detail: prefReadError.message })
-      throw new Error('asset_upsert_failed')
-    }
-    let acceptPref = true
-    if (existingPref && typeof (existingPref as { updated_at?: unknown }).updated_at === 'string') {
-      try {
-        const cloudUpdated = toIsoDateTime((existingPref as { updated_at: string }).updated_at)
-        acceptPref = incoming.updatedAt >= cloudUpdated
-      } catch {
-        acceptPref = incoming.updatedAt >= (existingPref as { updated_at: string }).updated_at
-      }
-    }
-    if (acceptPref) {
-      const row = preferenceToRow(incoming)
-      const { error } = await supabase
+    const prefKey = purgedKeyForPreference(incoming.ownerId)
+    const prefLedger = await checkPurgedTombstones(supabase, incoming.ownerId, [
+      { itemId: prefKey, updatedAt: incoming.updatedAt }
+    ])
+    if (prefLedger.rejectedIds.has(prefKey)) {
+      rejectedPurgedCount += 1
+    } else {
+      const { data: existingPref, error: prefReadError } = await supabase
         .from('user_preferences')
-        .upsert(row, { onConflict: 'owner_id' })
-      if (error) {
-        logErrorMessage('[SyncAsset] upsert 偏好失败', { detail: error.message })
+        .select('owner_id, updated_at')
+        .eq('owner_id', incoming.ownerId)
+        .maybeSingle()
+      if (prefReadError) {
+        logErrorMessage('[SyncAsset] upsert 读偏好失败', { detail: prefReadError.message })
         throw new Error('asset_upsert_failed')
       }
-      writtenPreferences = 1
+      let acceptPref = true
+      if (
+        existingPref &&
+        typeof (existingPref as { updated_at?: unknown }).updated_at === 'string'
+      ) {
+        try {
+          const cloudUpdated = toIsoDateTime((existingPref as { updated_at: string }).updated_at)
+          acceptPref = incoming.updatedAt >= cloudUpdated
+        } catch {
+          acceptPref = incoming.updatedAt >= (existingPref as { updated_at: string }).updated_at
+        }
+      }
+      if (acceptPref) {
+        const row = preferenceToRow(incoming)
+        const { error } = await supabase
+          .from('user_preferences')
+          .upsert(row, { onConflict: 'owner_id' })
+        if (error) {
+          logErrorMessage('[SyncAsset] upsert 偏好失败', { detail: error.message })
+          throw new Error('asset_upsert_failed')
+        }
+        writtenPreferences = 1
+        if (prefLedger.recreatedIds.length > 0) {
+          await deletePurgedTombstones(supabase, incoming.ownerId, prefLedger.recreatedIds)
+        }
+      }
     }
   }
 
@@ -396,8 +419,20 @@ export async function upsertSyncAssets(
   let writtenBookmarkNotes = 0
   for (let i = 0; i < notes.length; i += batchSize) {
     const slice = notes.slice(i, i + batchSize)
-    const urlKeys = slice.map(n => n.urlKey)
     const ownerId = slice[0]!.ownerId
+    const noteLedger = await checkPurgedTombstones(
+      supabase,
+      ownerId,
+      slice.map(n => ({ itemId: purgedKeyForBookmarkNote(n.urlKey), updatedAt: n.updatedAt }))
+    )
+    rejectedPurgedCount += noteLedger.rejectedIds.size
+    const survivingNotes = slice.filter(
+      n => !noteLedger.rejectedIds.has(purgedKeyForBookmarkNote(n.urlKey))
+    )
+    if (survivingNotes.length === 0) {
+      continue
+    }
+    const urlKeys = survivingNotes.map(n => n.urlKey)
     const { data: existingNotes, error: noteReadError } = await supabase
       .from('bookmark_notes')
       .select('owner_id, url_key, updated_at')
@@ -406,7 +441,7 @@ export async function upsertSyncAssets(
     if (noteReadError) {
       logErrorMessage('[SyncAsset] upsert 读附注失败', {
         detail: noteReadError.message,
-        count: slice.length
+        count: survivingNotes.length
       })
       throw new Error('asset_upsert_failed')
     }
@@ -421,7 +456,7 @@ export async function upsertSyncAssets(
         existingNoteUpdated.set(row.url_key, row.updated_at)
       }
     }
-    const accepted = slice.filter(note => {
+    const accepted = survivingNotes.filter(note => {
       const cloudUpdated = existingNoteUpdated.get(note.urlKey)
       if (cloudUpdated == null) return true
       return note.updatedAt >= cloudUpdated
@@ -442,13 +477,33 @@ export async function upsertSyncAssets(
       throw new Error('asset_upsert_failed')
     }
     writtenBookmarkNotes += accepted.length
+    if (noteLedger.recreatedIds.length > 0) {
+      const acceptedKeySet = new Set(accepted.map(n => purgedKeyForBookmarkNote(n.urlKey)))
+      const toClear = noteLedger.recreatedIds.filter(k => acceptedKeySet.has(k))
+      if (toClear.length > 0) {
+        await deletePurgedTombstones(supabase, ownerId, toClear)
+      }
+    }
   }
 
   const entries = input.noteEntries ?? []
   let writtenNoteEntries = 0
   for (let i = 0; i < entries.length; i += batchSize) {
     const slice = entries.slice(i, i + batchSize)
-    const ids = slice.map(e => e.id)
+    const ownerId = slice[0]!.ownerId
+    const entryLedger = await checkPurgedTombstones(
+      supabase,
+      ownerId,
+      slice.map(e => ({ itemId: purgedKeyForNoteEntry(e.id), updatedAt: e.updatedAt }))
+    )
+    rejectedPurgedCount += entryLedger.rejectedIds.size
+    const survivingEntries = slice.filter(
+      e => !entryLedger.rejectedIds.has(purgedKeyForNoteEntry(e.id))
+    )
+    if (survivingEntries.length === 0) {
+      continue
+    }
+    const ids = survivingEntries.map(e => e.id)
     const { data: existingEntries, error: entryReadError } = await supabase
       .from('user_note_entries')
       .select('id, owner_id, updated_at')
@@ -456,7 +511,7 @@ export async function upsertSyncAssets(
     if (entryReadError) {
       logErrorMessage('[SyncAsset] upsert 读时间轴失败', {
         detail: entryReadError.message,
-        count: slice.length
+        count: survivingEntries.length
       })
       throw new Error('asset_upsert_failed')
     }
@@ -478,7 +533,7 @@ export async function upsertSyncAssets(
         })
       }
     }
-    const accepted = slice.filter(entry => {
+    const accepted = survivingEntries.filter(entry => {
       const existing = existingEntryById.get(entry.id)
       if (existing == null) return true
       if (existing.ownerId !== entry.ownerId) {
@@ -505,14 +560,22 @@ export async function upsertSyncAssets(
       throw new Error('asset_upsert_failed')
     }
     writtenNoteEntries += accepted.length
+    if (entryLedger.recreatedIds.length > 0) {
+      const acceptedKeySet = new Set(accepted.map(e => purgedKeyForNoteEntry(e.id)))
+      const toClear = entryLedger.recreatedIds.filter(k => acceptedKeySet.has(k))
+      if (toClear.length > 0) {
+        await deletePurgedTombstones(supabase, ownerId, toClear)
+      }
+    }
   }
 
   info('[SyncAsset] upsert 成功', {
     writtenPreferences,
     writtenBookmarkNotes,
-    writtenNoteEntries
+    writtenNoteEntries,
+    rejectedPurgedCount
   })
-  return { writtenPreferences, writtenBookmarkNotes, writtenNoteEntries }
+  return { writtenPreferences, writtenBookmarkNotes, writtenNoteEntries, rejectedPurgedCount }
 }
 
 /**

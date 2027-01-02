@@ -14,9 +14,10 @@ import {
   restoreMemoryItemsFromLatestBackup,
   deleteAllCloudMemoryForOwner,
   MemoryUpsertPartialError,
-  upsertMemoryItems
+  upsertMemoryItemsWithDetails
 } from '../data-access/memory-items'
 import { getSyncAssetStatus, pullSyncAssets, upsertSyncAssets } from '../data-access/sync-assets'
+import { upsertSyncDeviceWatermark } from '../data-access/sync-devices'
 import { deviceAuth } from '../middleware/device-auth'
 import {
   MEMORY_SYNC_BATCH_MAX,
@@ -41,6 +42,7 @@ import { error as logErrorMessage, info } from '../utils/logger'
 type SyncVars = {
   Bindings: Env
   Variables: {
+    deviceId?: string
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
@@ -247,8 +249,8 @@ memorySyncRouter.post('/push', async c => {
   }
 
   try {
-    const written = await upsertMemoryItems(c.env, items)
-    return c.json({ success: true, data: { written } })
+    const result = await upsertMemoryItemsWithDetails(c.env, items)
+    return c.json({ success: true, data: result })
   } catch (err) {
     if (err instanceof MemoryUpsertPartialError) {
       logErrorMessage('[MemorySync] push 部分失败', {
@@ -465,7 +467,8 @@ memorySyncRouter.post('/assets/push', async c => {
       userId,
       writtenPreferences: written.writtenPreferences,
       writtenBookmarkNotes: written.writtenBookmarkNotes,
-      writtenNoteEntries: written.writtenNoteEntries
+      writtenNoteEntries: written.writtenNoteEntries,
+      rejectedPurgedCount: written.rejectedPurgedCount
     })
     return c.json({ success: true, data: { written } })
   } catch (err) {
@@ -475,5 +478,59 @@ memorySyncRouter.post('/assets/push', async c => {
       return c.json({ error: 'owner_mismatch' }, 403)
     }
     return c.json({ error: msg === 'supabase_not_configured' ? msg : 'asset_upsert_failed' }, 500)
+  }
+})
+
+const DeviceWatermarkBodySchema = z.object({
+  lastPullWatermark: z.string().datetime(),
+  deviceId: z.string().min(1).max(128).optional(),
+  ownerId: z.string().uuid().optional()
+})
+
+/**
+ * POST /api/memory/sync/device/watermark
+ * 扩展 pull 成功后上报设备水位；鉴权复用 device token 身份并校验 owner。
+ */
+memorySyncRouter.post('/device/watermark', async c => {
+  const denied = await requireProForSync(c)
+  if (denied) return denied
+
+  const userId = c.get('supabaseUserId')
+  let body: unknown
+  try {
+    body = await c.req.json()
+  } catch {
+    return c.json({ error: 'invalid_json' }, 400)
+  }
+
+  const parsed = DeviceWatermarkBodySchema.safeParse(body)
+  if (!parsed.success) {
+    return c.json({ error: 'invalid_payload', issues: parsed.error.issues }, 400)
+  }
+
+  if (parsed.data.ownerId && parsed.data.ownerId !== userId) {
+    return c.json({ error: 'owner_mismatch' }, 403)
+  }
+
+  const authDeviceId = c.get('deviceId')
+  const deviceId = (authDeviceId && authDeviceId.trim()) || parsed.data.deviceId?.trim() || ''
+  if (!deviceId) {
+    return c.json({ error: 'invalid_payload' }, 400)
+  }
+
+  try {
+    const data = await upsertSyncDeviceWatermark(c.env, {
+      ownerId: userId,
+      deviceId,
+      lastPullWatermark: parsed.data.lastPullWatermark
+    })
+    return c.json({ success: true, data })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[MemorySync] device watermark 上报异常', { detail: msg, userId, deviceId })
+    return c.json(
+      { error: msg === 'supabase_not_configured' ? msg : 'sync_device_watermark_failed' },
+      500
+    )
   }
 })

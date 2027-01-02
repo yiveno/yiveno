@@ -439,6 +439,11 @@ export interface SoftDeleteManyResult {
 
 const DREAMING_DUPLICATE_GROUP_BATCH_CHUNK_SIZE = 2000
 
+/** 本地墓碑默认留存天数（仅清理已确认上云且超留存期的软删行）。 */
+export const LOCAL_TOMBSTONE_RETENTION_DAYS = 90
+/** 本地墓碑回收单批上限。 */
+export const LOCAL_TOMBSTONE_PRUNE_BATCH_SIZE = 200
+
 export class MemoryItemRepository {
   /** 确保数据库已初始化。 */
   async ensureReady(): Promise<void> {
@@ -2973,6 +2978,8 @@ export class MemoryItemRepository {
     syncable: number
     pendingPush: number
     bookmarkNote: number
+    /** 云同步面未回收软删墓碑数（开同步四象限判定用，防全删后走 align_remote 复活） */
+    tombstoneCount: number
     /** 待推最老条目 updatedAt（ISO）；无 pending 为 null（探针积压用） */
     oldestPendingUpdatedAt: string | null
   }> {
@@ -2989,6 +2996,7 @@ export class MemoryItemRepository {
       let syncable = 0
       let pendingPush = 0
       let bookmarkNote = 0
+      let tombstoneCount = 0
       let oldestPendingUpdatedAt: string | null = null
 
       await new Promise<void>((resolve, reject) => {
@@ -3014,6 +3022,7 @@ export class MemoryItemRepository {
             if (isCloudSyncableMemoryItem(light)) {
               let isPending = false
               if (light.deletedAt != null) {
+                tombstoneCount += 1
                 // 软删墓碑：无水位不计（空库退出不被拦）
                 if (lastPushedAt && light.updatedAt > lastPushedAt) {
                   pendingPush += 1
@@ -3036,7 +3045,7 @@ export class MemoryItemRepository {
         request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
       })
 
-      return { total, syncable, pendingPush, bookmarkNote, oldestPendingUpdatedAt }
+      return { total, syncable, pendingPush, bookmarkNote, tombstoneCount, oldestPendingUpdatedAt }
     })
   }
 
@@ -3319,6 +3328,84 @@ export class MemoryItemRepository {
     }
 
     return deleted
+  }
+
+  /**
+   * 本地墓碑回收：仅物理删除满足以下全部条件的软删行（每批 ≤ 200）：
+   * 1. `deletedAt != null`
+   * 2. 已确认上云：`lastPushedAt` 存在且 `updatedAt <= lastPushedAt`（未上云墓碑永不清）
+   * 3. 超过留存期：`deletedAt < now - retentionDays`
+   */
+  async pruneConfirmedLocalTombstones(
+    ownerId: string,
+    options: {
+      lastPushedAt?: string
+      retentionDays?: number
+      nowMs?: number
+      batchSize?: number
+    }
+  ): Promise<{ prunedCount: number; skippedUnpushedCount: number }> {
+    await this.ensureReady()
+    const retentionDays = Math.max(
+      1,
+      Math.floor(options.retentionDays ?? LOCAL_TOMBSTONE_RETENTION_DAYS)
+    )
+    const nowMs = options.nowMs ?? Date.now()
+    const cutoffIso = new Date(nowMs - retentionDays * 86_400_000).toISOString()
+    const lastPushedAt = options.lastPushedAt
+    const batchSize = Math.max(
+      1,
+      Math.min(
+        LOCAL_TOMBSTONE_PRUNE_BATCH_SIZE,
+        Math.floor(options.batchSize ?? LOCAL_TOMBSTONE_PRUNE_BATCH_SIZE)
+      )
+    )
+
+    const eligibleIds: string[] = []
+    let skippedUnpushedCount = 0
+
+    await indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
+      const range = IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+          const item = safeParseMemoryItem(cursor.value)
+          if (item && item.deletedAt != null) {
+            if (!lastPushedAt || item.updatedAt > lastPushedAt) {
+              skippedUnpushedCount += 1
+            } else if (item.deletedAt < cutoffIso) {
+              eligibleIds.push(item.id)
+            }
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 墓碑回收游标失败'))
+      })
+    })
+
+    let prunedCount = 0
+    for (let offset = 0; offset < eligibleIds.length; offset += batchSize) {
+      const chunk = eligibleIds.slice(offset, offset + batchSize)
+      await indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readwrite', async transaction => {
+        const store = transaction.objectStore(MEMORY_ITEM_STORE)
+        await Promise.all(chunk.map(id => requestToPromise(store.delete(id))))
+      })
+      prunedCount += chunk.length
+    }
+
+    if (prunedCount > 0) {
+      bumpMemoryUrlRevision()
+      await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, eligibleIds)
+    }
+
+    return { prunedCount, skippedUnpushedCount }
   }
 
   private async put(

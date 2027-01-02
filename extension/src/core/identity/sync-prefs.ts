@@ -66,7 +66,11 @@ export const SyncPrefsSchema = z.object({
    * 增量 push 瞬时失败退避。
    * 缺省 = 无退避；成功清零。reset 时物理移除。
    */
-  pushBackoff: PushBackoffStateSchema.optional()
+  pushBackoff: PushBackoffStateSchema.optional(),
+  /**
+   * 墓碑回收设备水位上报用持久设备 ID 兜底（优先复用 deviceSession.deviceId）。
+   */
+  syncDeviceId: z.string().min(1).optional()
 })
 
 export type SyncPrefs = z.infer<typeof SyncPrefsSchema>

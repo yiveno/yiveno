@@ -168,6 +168,11 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     }
 
     const runningStartedAt = new Date().toISOString()
+    // 方案 A：四象限判定纳入本机未回收软删墓碑。
+    // 当本机存活为 0 但仍有未回收墓碑且云端有数时，走 align_merge 而非 align_remote，
+    // 由 LWW 将本地删除墓碑推上云端，防止全删后重开同步整侧拉回复活。
+    const localTombstoneCount = statusBefore.localTombstoneCount ?? 0
+    const hasLocalTombstones = localTombstoneCount > 0
 
     if (statusBefore.localCount > 0 && statusBefore.remoteCount === 0) {
       // 对齐段 counted：开段并集=本机条数；与 running 同写
@@ -193,7 +198,11 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
       if (!replaced.ok) {
         return failOpen(replaced.errorCode, replaced.error)
       }
-    } else if (statusBefore.localCount === 0 && statusBefore.remoteCount > 0) {
+    } else if (
+      statusBefore.localCount === 0 &&
+      !hasLocalTombstones &&
+      statusBefore.remoteCount > 0
+    ) {
       // 开段并集=云端条数；与 running 同写
       const alignTotal = resolveAlignOpenTotal({
         branch: 'align_remote',
@@ -217,11 +226,14 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
       if (!replaced.ok) {
         return failOpen(replaced.errorCode, replaced.error)
       }
-    } else if (statusBefore.localCount > 0 && statusBefore.remoteCount > 0) {
-      // 开段并集上界=local+remote；与 running 同写
+    } else if (
+      (statusBefore.localCount > 0 || hasLocalTombstones) &&
+      statusBefore.remoteCount > 0
+    ) {
+      // 开段并集上界=local(+tombstones)+remote；与 running 同写
       const alignTotal = resolveAlignOpenTotal({
         branch: 'align_merge',
-        localCount: statusBefore.localCount,
+        localCount: statusBefore.localCount + localTombstoneCount,
         remoteCount: statusBefore.remoteCount
       })
       await patchSyncRuntime(

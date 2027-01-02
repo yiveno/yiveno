@@ -5,6 +5,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from './supabase'
+import {
+  checkPurgedTombstones,
+  deletePurgedTombstones,
+  purgedKeyForMediaRef
+} from './purged-tombstones'
 import type { MediaBlobStateSchema } from '../schemas/sync-media'
 import {
   MEDIA_CLOUD_QUOTA_BYTES,
@@ -371,17 +376,34 @@ async function recomputeBlobTombstonesForSha256(
   }
 }
 
-/** push refs：LWW；ref.deleted_at 保留，blob 账本不做无 GC 墓碑空转。 */
+/** push refs：过防复活账本 + LWW；ref.deleted_at 保留，blob 账本不做无 GC 墓碑空转。 */
 export async function upsertMediaRefs(
   env: Env,
   refs: UserMediaRefAsset[]
-): Promise<{ written: number }> {
-  if (refs.length === 0) return { written: 0 }
+): Promise<{ written: number; rejectedPurgedCount: number; rejectedPurgedIds: string[] }> {
+  if (refs.length === 0) return { written: 0, rejectedPurgedCount: 0, rejectedPurgedIds: [] }
   const supabase = requireClient(env)
   const ownerId = refs[0]!.ownerId
-  let written = 0
 
+  const ledgerCheck = await checkPurgedTombstones(
+    supabase,
+    ownerId,
+    refs.map(ref => ({
+      itemId: purgedKeyForMediaRef(ref.memoryItemId, ref.sha256),
+      updatedAt: ref.updatedAt
+    }))
+  )
+  const rejectedPurgedIds = [...ledgerCheck.rejectedIds]
+  const recreatedSet = new Set(ledgerCheck.recreatedIds)
+  const clearedRecreated: string[] = []
+
+  let written = 0
   for (const incoming of refs) {
+    const key = purgedKeyForMediaRef(incoming.memoryItemId, incoming.sha256)
+    if (ledgerCheck.rejectedIds.has(key)) {
+      continue
+    }
+
     const { data: existing, error: readError } = await supabase
       .from('user_media_refs')
       .select('updated_at')
@@ -414,10 +436,25 @@ export async function upsertMediaRefs(
       throw new Error('media_ref_upsert_failed')
     }
     written += 1
+    if (recreatedSet.has(key)) {
+      clearedRecreated.push(key)
+    }
   }
 
-  info('[SyncMedia] push refs 完成', { ownerId, written })
-  return { written }
+  if (clearedRecreated.length > 0) {
+    await deletePurgedTombstones(supabase, ownerId, clearedRecreated)
+  }
+
+  info('[SyncMedia] push refs 完成', {
+    ownerId,
+    written,
+    rejectedPurgedCount: rejectedPurgedIds.length
+  })
+  return {
+    written,
+    rejectedPurgedCount: rejectedPurgedIds.length,
+    rejectedPurgedIds
+  }
 }
 
 export async function pullMediaRefs(

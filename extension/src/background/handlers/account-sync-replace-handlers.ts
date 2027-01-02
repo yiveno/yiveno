@@ -27,7 +27,11 @@ import {
   pullRemoteMemoryItems,
   replaceRemoteWithLocalItems
 } from '@/infrastructure/messaging/memory-sync-api-client'
-import { parseCloudItems, requireAccessToken } from '@/background/handlers/account-sync-shared'
+import {
+  parseCloudItems,
+  reportSyncDeviceWatermarkBestEffort,
+  requireAccessToken
+} from '@/background/handlers/account-sync-shared'
 import type { MemorySyncGeneration } from '@/background/handlers/account-sync-lifecycle'
 import {
   getMemorySyncEnableEpoch,
@@ -287,6 +291,7 @@ export async function handleSyncReplaceWithRemote(
       lastPulledAt,
       ...(lastPushedAt ? { lastPushedAt } : {})
     })
+    await reportSyncDeviceWatermarkBestEffort(token.accessToken, lastPulledAt)
     // 检查点 2：写回完成 → align band 满
     if (alignTotal != null) {
       await reportAlignSegmentCheckpoint('align_remote', alignTotal, alignTotal)

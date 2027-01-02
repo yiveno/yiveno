@@ -58,7 +58,14 @@ export async function handleGetSyncStatus(options?: {
           binding.accountId,
           syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}
         )
-      : { total: 0, syncable: 0, pendingPush: 0, bookmarkNote: 0, oldestPendingUpdatedAt: null }
+      : {
+          total: 0,
+          syncable: 0,
+          pendingPush: 0,
+          bookmarkNote: 0,
+          tombstoneCount: 0,
+          oldestPendingUpdatedAt: null
+        }
     const localProfileAgg = sameOwnerAsLocal
       ? accountAgg
       : await memoryItemRepository.aggregateOwnerSyncCounts(profile.localProfileId)
@@ -70,6 +77,7 @@ export async function handleGetSyncStatus(options?: {
         : binding
           ? accountOwnerCount
           : localProfileOwnerCount
+    const localTombstoneCount = binding ? accountAgg.tombstoneCount : 0
 
     // 待上云：仅账号 owner 桶；扣减仍挡住的死信（诚实：下一轮不会推）
     const deadLetterBlocked = countPendingBlockedByDeadLetters(
@@ -308,6 +316,7 @@ export async function handleGetSyncStatus(options?: {
     const localFields = {
       syncEnabled: syncPrefs.enabled,
       localCount,
+      localTombstoneCount,
       accountOwnerCount: binding ? accountOwnerCount : 0,
       localProfileOwnerCount,
       privacyNoticeAcked,
