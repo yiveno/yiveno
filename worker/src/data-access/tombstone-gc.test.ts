@@ -476,7 +476,9 @@ describe('云端墓碑回收与防复活账本反例', () => {
       ]
     })
     const client = createFullMockClient(state)
-    const pruned = await pruneSoftDeletedMemoryItems(client as never, 90, now)
+    const pruned = await pruneSoftDeletedMemoryItems(client as never, 90, {
+      nowMs: now.getTime()
+    })
     expect(pruned).toEqual({ deletedRows: 0, recordedPurged: 0 })
     expect(state.memoryItems).toHaveLength(1)
     expect(state.purgedTombstones).toHaveLength(0)
@@ -499,7 +501,9 @@ describe('云端墓碑回收与防复活账本反例', () => {
     const client = createFullMockClient(state)
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(client as never)
 
-    const pruned = await pruneSoftDeletedMemoryItems(client as never, 90, now)
+    const pruned = await pruneSoftDeletedMemoryItems(client as never, 90, {
+      nowMs: now.getTime()
+    })
     expect(pruned).toEqual({ deletedRows: 1, recordedPurged: 1 })
     expect(state.memoryItems).toHaveLength(0)
     expect(state.purgedTombstones).toEqual([
@@ -636,9 +640,13 @@ describe('云端墓碑回收与防复活账本反例', () => {
     const client = createFullMockClient(state)
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(client as never)
 
-    const assetsPruned = await pruneSoftDeletedSyncAssets(client as never, 90, now)
+    const assetsPruned = await pruneSoftDeletedSyncAssets(client as never, 90, {
+      nowMs: now.getTime()
+    })
     expect(assetsPruned).toEqual({ deletedRows: 2, recordedPurged: 2 })
-    const mediaPruned = await pruneSoftDeletedSyncMedia(client as never, 90, now)
+    const mediaPruned = await pruneSoftDeletedSyncMedia(client as never, 90, {
+      nowMs: now.getTime()
+    })
     expect(mediaPruned).toEqual({ deletedRows: 2, recordedPurged: 1 })
 
     expect(state.purgedTombstones.map(r => r.item_id).sort()).toEqual(

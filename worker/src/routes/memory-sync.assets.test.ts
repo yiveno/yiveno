@@ -126,7 +126,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
       writtenBookmarkNotes: 0,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -148,7 +149,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 1,
       writtenBookmarkNotes: 0,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -172,7 +174,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 1,
       writtenBookmarkNotes: 1,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -206,7 +209,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
       writtenBookmarkNotes: 0,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     const app = createApp()
     const res = await app.request(
@@ -228,7 +232,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
       writtenBookmarkNotes: 0,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     const notes = Array.from({ length: 2001 }, (_, i) => ({
       ownerId: USER_ID,
@@ -258,7 +263,8 @@ describe('POST /api/memory/sync/assets/push', () => {
     const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
       writtenPreferences: 0,
       writtenBookmarkNotes: 0,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
     const app = createApp()
     const prefRes = await app.request(
@@ -310,7 +316,8 @@ describe('POST /api/memory/sync/assets/push', () => {
       return {
         writtenPreferences: input.preference ? 1 : 0,
         writtenBookmarkNotes: storedNotes.length,
-        writtenNoteEntries: 0
+        writtenNoteEntries: 0,
+        rejectedPurgedCount: 0
       }
     })
     spyOn(syncAssets, 'pullSyncAssets').mockImplementation(async () => ({
@@ -339,13 +346,15 @@ describe('POST /api/memory/sync/assets/push', () => {
           writtenPreferences: number
           writtenBookmarkNotes: number
           writtenNoteEntries: number
+          rejectedPurgedCount: number
         }
       }
     }
     expect(pushBody.data.written).toEqual({
       writtenPreferences: 1,
       writtenBookmarkNotes: 1,
-      writtenNoteEntries: 0
+      writtenNoteEntries: 0,
+      rejectedPurgedCount: 0
     })
 
     const pullRes = await app.request(

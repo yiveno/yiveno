@@ -81,7 +81,6 @@ describe('POST /api/memory/sync/device/watermark', () => {
   test('ownerId 不匹配鉴权用户 → 403 owner_mismatch 且零写入', async () => {
     const { env, token } = await seedAuthedPro()
     const upsertSpy = spyOn(syncDevices, 'upsertSyncDeviceWatermark').mockResolvedValue({
-      ownerId: USER_ID,
       deviceId: 'dev-1',
       lastPullWatermark: NOW,
       lastSeenAt: NOW
@@ -107,7 +106,6 @@ describe('POST /api/memory/sync/device/watermark', () => {
   test('合法请求复用 device token 身份写入水位', async () => {
     const { env, token, deviceId } = await seedAuthedPro()
     const upsertSpy = spyOn(syncDevices, 'upsertSyncDeviceWatermark').mockResolvedValue({
-      ownerId: USER_ID,
       deviceId,
       lastPullWatermark: NOW,
       lastSeenAt: NOW
