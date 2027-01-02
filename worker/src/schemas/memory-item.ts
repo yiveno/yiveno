@@ -143,11 +143,11 @@ export const MEMORY_SYNC_IN_FILTER_BATCH_SIZE = 200 as const
 export const MEMORY_SYNC_PAGE_SIZE = 1000 as const
 
 /**
- * 单次 HTTP pull 响应条数安全阀（= PAGE_SIZE）。
+ * 单次 HTTP pull 响应条数安全阀（数值与 PAGE_SIZE 同为 1000；独立导出避免 knip duplicate）。
  * 总量由客户端游标拉全，不再按全库条数拒绝。
  * 历史曾作全量压力点边界（20000 → `memory_pull_limit_exceeded`），该语义已退役。
  */
-export const MEMORY_SYNC_PULL_MAX = MEMORY_SYNC_PAGE_SIZE
+export const MEMORY_SYNC_PULL_MAX = 1000 as const
 
 /**
  * `POST /replace` 入站单次 body 上限（与历史压力档对齐；≠ pull 分页）。
