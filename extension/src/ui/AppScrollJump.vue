@@ -59,11 +59,18 @@ const props = withDefaults(
     resetKey?: string | number | undefined
     /** 复用既有分页 loadMore 通道加载下一页 */
     loadMorePage?: (() => Promise<void> | void) | undefined
+    /** 尾部直达回调：直接加载全集尾页窗口，替代全集顺序翻页 */
+    jumpToTailPage?: (() => Promise<void> | void) | undefined
+    /** 尾部窗口上方是否仍有未加载的前置页；为 true 时置顶优先回跳头部窗口 */
+    hasPrev?: boolean
+    /** 头部直达回调：从尾部窗口一键回到顶部首屏 */
+    jumpToHeadPage?: (() => Promise<void> | void) | undefined
   }>(),
   {
     insetBottom: 'var(--space-lg)',
     insetRight: 'var(--space-md)',
     hasMore: false,
+    hasPrev: false,
     totalCount: null,
     loadingMore: false,
     loadMoreError: ''
@@ -86,6 +93,8 @@ const jumpInert = ref(true)
 const hostEl = ref<HTMLElement | null>(null)
 /** 分页置底续载进行中：置底按钮禁用（icon 不消失）+ 展示进度 tips。 */
 const loadingToBottom = ref(false)
+/** 尾部窗口回跳顶部进行中：置顶按钮禁用 + 展示进度 tips。 */
+const loadingToTop = ref(false)
 
 const toast = useAppToast()
 
@@ -237,6 +246,7 @@ function abortBottomLoad(): void {
   teardownManualAbortListeners()
   dismissProgressToast()
   loadingToBottom.value = false
+  loadingToTop.value = false
 }
 
 function isEventInsideJumpHost(event: Event): boolean {
@@ -355,11 +365,29 @@ async function waitForVirtualLayoutSettle(): Promise<void> {
 }
 
 async function handleJumpTop(): Promise<void> {
+  if (loadingToTop.value) {
+    return
+  }
   abortBottomLoad()
   const controller = new AbortController()
   bottomLoadAbort = controller
   bindManualAbortListeners(props.target)
+  const needsHeadJump = Boolean(props.hasPrev && props.jumpToHeadPage)
+  if (needsHeadJump) {
+    loadingToTop.value = true
+    showBottomLoadProgressToast({ mode: 'indeterminate' })
+  }
   try {
+    if (needsHeadJump) {
+      await props.jumpToHeadPage?.()
+      if (controller.signal.aborted) {
+        return
+      }
+      await waitForVirtualLayoutSettle()
+      if (controller.signal.aborted) {
+        return
+      }
+    }
     const reached = await scrollAppJumpTargetToTopSmooth(props.target, {
       signal: controller.signal,
       waitForLayout: waitForVirtualLayoutSettle
@@ -371,6 +399,8 @@ async function handleJumpTop(): Promise<void> {
     if (bottomLoadAbort === controller) {
       bottomLoadAbort = null
       teardownManualAbortListeners()
+      dismissProgressToast()
+      loadingToTop.value = false
     }
     requestAnimationFrame(() => {
       syncProgress()
@@ -384,6 +414,82 @@ async function handleJumpBottom(): Promise<void> {
   }
   // 点置底中止进行中的置顶或前一次置底平滑段
   abortBottomLoad()
+  if (props.hasMore && props.jumpToTailPage) {
+    const controller = new AbortController()
+    bottomLoadAbort = controller
+    loadingToBottom.value = true
+    bindManualAbortListeners(props.target)
+    showBottomLoadProgressToast({ mode: 'indeterminate' })
+    try {
+      await props.jumpToTailPage()
+      if (controller.signal.aborted) {
+        return
+      }
+      const errorText = props.loadMoreError?.trim()
+      if (errorText) {
+        if (bottomLoadAbort === controller) {
+          bottomLoadAbort = null
+        }
+        teardownManualAbortListeners()
+        dismissProgressToast()
+        loadingToBottom.value = false
+        toast.error(errorText)
+        await scrollAppJumpTargetToTrueBottom(props.target, {
+          waitForLayout: waitForVirtualLayoutSettle
+        })
+        requestAnimationFrame(() => {
+          syncProgress()
+        })
+        return
+      }
+      await waitForVirtualLayoutSettle()
+      if (controller.signal.aborted) {
+        return
+      }
+      const reached = await scrollAppJumpTargetToTrueBottomSmooth(props.target, {
+        signal: controller.signal,
+        waitForLayout: waitForVirtualLayoutSettle
+      })
+      if (bottomLoadAbort === controller) {
+        bottomLoadAbort = null
+      }
+      teardownManualAbortListeners()
+      dismissProgressToast()
+      loadingToBottom.value = false
+      if (!reached || controller.signal.aborted) {
+        return
+      }
+      emit('jumpBottom')
+      requestAnimationFrame(() => {
+        syncProgress()
+      })
+    } catch {
+      if (controller.signal.aborted) {
+        return
+      }
+      if (bottomLoadAbort === controller) {
+        bottomLoadAbort = null
+      }
+      teardownManualAbortListeners()
+      dismissProgressToast()
+      loadingToBottom.value = false
+      toast.error(props.loadMoreError?.trim() || t('ui_scroll_to_bottom_load_failed'))
+      await scrollAppJumpTargetToTrueBottom(props.target, {
+        waitForLayout: waitForVirtualLayoutSettle
+      })
+      requestAnimationFrame(() => {
+        syncProgress()
+      })
+    } finally {
+      if (bottomLoadAbort === controller) {
+        bottomLoadAbort = null
+        teardownManualAbortListeners()
+        dismissProgressToast()
+        loadingToBottom.value = false
+      }
+    }
+    return
+  }
   if (!props.hasMore || !props.loadMorePage) {
     const controller = new AbortController()
     bottomLoadAbort = controller
@@ -524,6 +630,8 @@ async function handleJumpBottom(): Promise<void> {
           class="scroll-jump__seg scroll-jump__seg--top"
           :title="topLabel"
           :aria-label="topLabel"
+          :disabled="loadingToTop"
+          :aria-busy="loadingToTop ? 'true' : undefined"
           data-testid="app-scroll-jump-top"
           @click="handleJumpTop"
         >

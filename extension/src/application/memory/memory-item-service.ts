@@ -51,6 +51,8 @@ import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index
 import {
   memoryItemRepository,
   type ListMemoryItemsOptions,
+  type ListTailOrPrevPageByUpdatedAtOptions,
+  type ListTailOrPrevPageByUpdatedAtResult,
   type MemoryItemRepository,
   type SoftDeleteManyOptions,
   type SoftDeleteManyResult,
@@ -199,6 +201,13 @@ export class MemoryItemService {
   /** 列出当前用户的 MemoryItem。 */
   async list(options: ListMemoryItemsOptions = {}): Promise<MemoryItem[]> {
     return this.repository.listByOwner(options)
+  }
+
+  /** 反向索引直达尾页或按 beforeCursor 向上续载（O(limit)）。 */
+  async listTailOrPrevPage(
+    options: ListTailOrPrevPageByUpdatedAtOptions = {}
+  ): Promise<ListTailOrPrevPageByUpdatedAtResult> {
+    return this.repository.listTailOrPrevPageByUpdatedAt(options)
   }
 
   /**

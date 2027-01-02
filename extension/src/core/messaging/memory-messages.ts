@@ -122,6 +122,11 @@ const captureManualTextExcerptPayloadSchema = z.object({
   titleSource: z.enum(['derived', 'llm', 'user']).optional()
 })
 
+const memoryItemUpdatedAtCursorSchema = z.object({
+  updatedAt: z.string().min(1),
+  id: z.string().min(1)
+})
+
 const listMemoryItemsPayloadSchema = z
   .object({
     type: SupportedMemoryItemTypeSchema.optional(),
@@ -131,7 +136,11 @@ const listMemoryItemsPayloadSchema = z
     /** 全库子串过滤（标题/正文/附注/URL；空=不过滤）。 */
     query: z.string().trim().max(200).optional(),
     /** 按 updatedAt：newest=倒序（默认）· oldest=正序。 */
-    sort: z.enum(['newest', 'oldest']).optional() // newest=最新在前 · oldest=最早在前
+    sort: z.enum(['newest', 'oldest']).optional(), // newest=最新在前 · oldest=最早在前
+    /** 锚点：head=正常从头翻页（默认）；tail=反向索引直达尾页 N 条。 */
+    anchor: z.enum(['head', 'tail']).optional(),
+    /** 向上续载游标（严格位于该 (updatedAt, id) 之前的上一页；返回 items 保持正向顺序）。 */
+    beforeCursor: memoryItemUpdatedAtCursorSchema.nullable().optional()
   })
   .optional()
 
@@ -152,7 +161,9 @@ const listVaultUnionPagePayloadSchema = z
   .object({
     limit: z.number().int().positive().max(500).optional(),
     cursor: vaultUnionCursorSchema.nullable().optional(),
-    sort: z.enum(['newest', 'oldest']).optional()
+    sort: z.enum(['newest', 'oldest']).optional(),
+    /** forward=正向续载（默认）；backward=尾页直达或向上续载（返回 items 已恢复正向顺序）。 */
+    direction: z.enum(['forward', 'backward']).optional()
   })
   .optional()
 
@@ -173,7 +184,9 @@ const searchVaultItemsPayloadSchema = z.object({
   query: z.string().trim().min(1).max(200),
   type: SupportedMemoryItemTypeSchema.optional(),
   limit: z.number().int().positive().max(500).default(200),
-  offset: z.number().int().nonnegative().default(0)
+  offset: z.number().int().nonnegative().default(0),
+  /** head=按 offset 切片（默认）；tail=直达最后 limit 条。 */
+  anchor: z.enum(['head', 'tail']).optional()
 })
 
 const getMemoryItemPayloadSchema = z.object({
@@ -664,6 +677,12 @@ export type MemoryItemListSuccessResponse = {
   total: number
   /** 摘录条目最新存活批注原话 + 总数（可选，后向兼容）。 */
   noteSummaries?: Record<string, MemoryItemNoteSummary>
+  /** 尾页/向上续载游标（anchor='tail' 或 beforeCursor 查询返回）。 */
+  prevCursor?: { updatedAt: string; id: string } | null
+  /** 当前窗口之前是否仍有条目。 */
+  hasPrev?: boolean
+  /** 当前返回窗口在全集中的起始下标（搜索尾页直达返回）。 */
+  windowStartIndex?: number
 }
 
 /** auto_extract 徽标索引最小条目（无正文 / embedding）。 */
@@ -883,6 +902,10 @@ export type ListVaultUnionPageSuccessResponse = {
   items: MemoryItem[]
   nextCursor: VaultUnionCursor | null
   hasMore: boolean
+  /** 向上续载游标（direction='backward' 返回）。 */
+  prevCursor?: VaultUnionCursor | null
+  /** 当前窗口之前是否仍有条目（direction='backward' 返回）。 */
+  hasPrev?: boolean
   /** 并集总数 = 活跃 Memory 数 + 互斥未入库书签数 */
   total: number
   /** 活跃摘录总数（供批量全选计数展示） */

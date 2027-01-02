@@ -392,11 +392,46 @@ async function collectNoteSummariesForListedItems(
   }
 }
 
-/** 列出当前用户的 MemoryItem（UI 出口剥 embedding）。 */
+/** 列出当前用户的 MemoryItem（UI 出口剥 embedding；支持 anchor='tail' 与 beforeCursor 向上续载）。 */
 export async function handleListMemoryItems(payload: unknown): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '列出条目')
   try {
     const options = parseListMemoryItemsPayload(payload)
+    const isTailOrPrev = options?.anchor === 'tail' || options?.beforeCursor != null
+    if (isTailOrPrev) {
+      const [tailPage, total] = await Promise.all([
+        memoryItemService.listTailOrPrevPage({
+          ...optionalProp('type', options?.type),
+          ...optionalProp('limit', options?.limit),
+          ...(options?.beforeCursor !== undefined ? { beforeCursor: options.beforeCursor } : {}),
+          ...optionalProp('query', options?.query),
+          ...optionalProp('sort', options?.sort)
+        }),
+        memoryItemService.countActive(options?.type, options?.query)
+      ])
+      const items = stripMemoryItemsEmbeddingsForUi(tailPage.items)
+      const noteSummaries = await collectNoteSummariesForListedItems(items)
+      flowOk('Memory', '列出条目', startedAt, {
+        count: items.length,
+        total,
+        type: options?.type ?? null,
+        limit: options?.limit ?? null,
+        anchor: options?.anchor ?? null,
+        hasBeforeCursor: Boolean(options?.beforeCursor),
+        hasPrev: tailPage.hasPrev,
+        hasQuery: Boolean(options?.query?.trim()),
+        sort: options?.sort ?? 'newest'
+      })
+      return {
+        ok: true,
+        items,
+        total,
+        prevCursor: tailPage.prevCursor,
+        hasPrev: tailPage.hasPrev,
+        ...(Object.keys(noteSummaries).length > 0 ? { noteSummaries } : {})
+      }
+    }
+
     const [rawItems, total] = await Promise.all([
       memoryItemService.list({
         ...optionalProp('type', options?.type),
@@ -430,7 +465,7 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
   }
 }
 
-/** 全部 tab 两路游标归并分页（全序 (savedAt DESC, id DESC)；UI 出口剥 embedding）。 */
+/** 全部 tab 两路游标归并分页（全序 (savedAt DESC, id DESC)；UI 出口剥 embedding；支持 direction='backward' 尾页/向上续载）。 */
 export async function handleListVaultUnionPage(
   payload: unknown
 ): Promise<MemoryBackgroundResponse> {
@@ -440,7 +475,8 @@ export async function handleListVaultUnionPage(
     const result = await listVaultUnionPage({
       ...optionalProp('limit', options?.limit),
       ...(options?.cursor !== undefined ? { cursor: options.cursor } : {}),
-      ...optionalProp('sort', options?.sort)
+      ...optionalProp('sort', options?.sort),
+      ...optionalProp('direction', options?.direction)
     })
     const items = stripMemoryItemsEmbeddingsForUi(result.items)
     const noteSummaries = await collectNoteSummariesForListedItems(items)
@@ -449,6 +485,8 @@ export async function handleListVaultUnionPage(
       total: result.total,
       selectableExcerptCount: result.selectableExcerptCount,
       hasMore: result.hasMore,
+      hasPrev: result.hasPrev,
+      direction: options?.direction ?? 'forward',
       bookmarkCacheHit: result.bookmarkCacheHit,
       usedSavedAtIndex: result.usedSavedAtIndex,
       sort: options?.sort ?? 'newest'
@@ -458,6 +496,8 @@ export async function handleListVaultUnionPage(
       items,
       nextCursor: result.nextCursor,
       hasMore: result.hasMore,
+      prevCursor: result.prevCursor,
+      hasPrev: result.hasPrev,
       total: result.total,
       selectableExcerptCount: result.selectableExcerptCount,
       bookmarkStructureHash: result.bookmarkStructureHash,
@@ -531,7 +571,8 @@ export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBa
       query: input.query,
       ...optionalProp('type', input.type),
       limit: input.limit,
-      offset: input.offset
+      offset: input.offset,
+      ...optionalProp('anchor', input.anchor)
     })
     const items = stripMemoryItemsEmbeddingsForUi(result.items)
     const noteSummaries = await collectNoteSummariesForListedItems(items)
@@ -541,12 +582,17 @@ export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBa
       type: input.type ?? null,
       limit: input.limit,
       offset: input.offset,
+      anchor: input.anchor ?? null,
+      windowStartIndex: result.windowStartIndex,
+      hasPrev: result.hasPrev,
       query: previewText(input.query)
     })
     return {
       ok: true,
       items,
       total: result.total,
+      windowStartIndex: result.windowStartIndex,
+      hasPrev: result.hasPrev,
       ...(Object.keys(noteSummaries).length > 0 ? { noteSummaries } : {})
     }
   } catch (error) {

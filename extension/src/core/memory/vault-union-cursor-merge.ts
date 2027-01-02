@@ -50,6 +50,8 @@ export interface MergeVaultUnionPageInput {
   sort?: VaultBrowseSort
   /** 上一页游标（当某路本页消耗 0 条时沿用原游标） */
   previousCursor?: VaultUnionCursor | null
+  /** 同 key 时是否优先取 B 路（反向尾页归并传 true，保证 reverse 后保持 A 优先于 B） */
+  preferBookmarkOnTie?: boolean
 }
 
 export interface MergeVaultUnionPageResult {
@@ -260,8 +262,10 @@ export function mergeVaultUnionPage(input: MergeVaultUnionPageInput): MergeVault
     if (itemA && itemB) {
       const keyA = aKeys[idxA]!
       const keyB = bKeys[idxB]!
-      // key 相等时 A（真实 Memory）优先
-      if (compareVaultUnionKey(keyA, keyB, sort) <= 0) {
+      const cmp = compareVaultUnionKey(keyA, keyB, sort)
+      // 正向：key 相等时 A（真实 Memory）优先；反向（preferBookmarkOnTie）：B 优先以保证 reverse 后仍为 A 在前
+      const pickA = cmp < 0 || (cmp === 0 && input.preferBookmarkOnTie !== true)
+      if (pickA) {
         merged.push(itemA)
         idxA += 1
       } else {

@@ -43,8 +43,11 @@ import type { MemoryItemNoteSummary } from '@/core/memory/note-entry'
 import {
   appendVaultUnionNextPage,
   applyVaultUnionFirstPage,
+  applyVaultUnionTailPage,
   canLoadMoreVaultUnionPage,
+  canLoadPrevVaultUnionPage,
   createEmptyVaultUnionPaginationState,
+  prependVaultUnionPrevPage,
   removeItemsFromVaultUnionState,
   VAULT_UNION_PAGE_LIMIT
 } from '@/pages/vault/vault-union-pagination'
@@ -267,6 +270,37 @@ const autoExtractIndex = shallowRef<ReadonlyMap<string, AutoExtractIndexEntry>>(
 const loadingMoreExcerpts = ref(false)
 /** 加载更多失败：列表尾部行内重试（不装成空/到底）。 */
 const loadingMoreExcerptsError = ref('')
+/** 尾部窗口上方虚拟占位条数（0 = 锚定头部；>0 = 尾部直达窗口）。 */
+const windowStartIndex = ref(0)
+/** 尾部窗口上方是否仍有更前页可向上接续。 */
+const hasPrevExcerpts = ref(false)
+/** 向上接续请求中。 */
+const loadingPrevExcerpts = ref(false)
+/** 向上接续失败文案。 */
+const loadingPrevExcerptsError = ref('')
+/** 单类型平铺（如 text_excerpt）尾部窗口向上接续游标。 */
+const singleTypePrevCursor = shallowRef<{ updatedAt: string; id: string } | null>(null)
+
+function resetTailWindowState(): void {
+  windowStartIndex.value = 0
+  hasPrevExcerpts.value = false
+  loadingPrevExcerptsError.value = ''
+  singleTypePrevCursor.value = null
+}
+
+function extractUpdatedAtPrevCursor(cursor: unknown): { updatedAt: string; id: string } | null {
+  if (
+    cursor &&
+    typeof cursor === 'object' &&
+    'updatedAt' in cursor &&
+    'id' in cursor &&
+    typeof cursor.updatedAt === 'string' &&
+    typeof cursor.id === 'string'
+  ) {
+    return { updatedAt: cursor.updatedAt, id: cursor.id }
+  }
+  return null
+}
 /** Omnibox / 深链预填的查找词。 */
 const initialVaultQuery = parseVaultQueryFromLocationSearch(window.location.search)
 /** 搜索框即时输入；切筛选不清空。 */
@@ -1180,7 +1214,9 @@ const vaultResultView = computed((): VaultResultView =>
     listTotal: listTotal.value,
     hasMoreOverride: isAllBrowseMode.value
       ? canLoadMoreVaultUnionPage(unionPageState.value)
-      : undefined,
+      : windowStartIndex.value > 0
+        ? false
+        : undefined,
     hasActiveVaultQuery: hasActiveVaultQuery.value,
     emptyTitle: activeTab.value.emptyTitle,
     emptyBody: activeTab.value.emptyBody,
@@ -1642,6 +1678,7 @@ async function refreshFlatListSilent(): Promise<void> {
         return
       }
       unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+      resetTailWindowState()
       loadingMoreExcerptsError.value = ''
       items.value = response.items
       listTotal.value = response.total
@@ -1665,6 +1702,7 @@ async function refreshFlatListSilent(): Promise<void> {
       }
       const nextState = applyVaultUnionFirstPage(response, VAULT_BROWSE_SORT)
       unionPageState.value = nextState
+      resetTailWindowState()
       loadingMoreExcerptsError.value = ''
       items.value = [...nextState.items]
       listTotal.value = nextState.total
@@ -1685,6 +1723,7 @@ async function refreshFlatListSilent(): Promise<void> {
         return
       }
       unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+      resetTailWindowState()
       loadingMoreExcerptsError.value = ''
       items.value = response.items
       listTotal.value = response.total
@@ -1800,6 +1839,248 @@ async function loadMoreExcerpts(): Promise<void> {
   })
   loadMoreExcerptsInFlight = task
   return task
+}
+
+let jumpToTailInFlight: Promise<void> | null = null
+let loadPrevExcerptsInFlight: Promise<void> | null = null
+
+/** 尾部直达：置底时单次直接查询全集尾页窗口，以顶部虚拟占位保持滚动语义。 */
+async function jumpToTailExcerpts(): Promise<void> {
+  if (showingBookmarkTreeBrowse.value) {
+    return
+  }
+  if (jumpToTailInFlight) {
+    return jumpToTailInFlight
+  }
+  loadingMoreExcerpts.value = true
+  loadingMoreExcerptsError.value = ''
+  const requestToken = ++excerptListRequestToken
+  let task: Promise<void> | null = null
+  task = (async () => {
+    try {
+      if (hasActiveVaultQuery.value) {
+        const response = await searchVaultItems({
+          ...buildSearchVaultPayload(VAULT_LIST_LIMIT, 0),
+          anchor: 'tail'
+        })
+        if (requestToken !== excerptListRequestToken) {
+          return
+        }
+        if (!response.ok) {
+          loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
+          return
+        }
+        if (!('items' in response)) {
+          loadingMoreExcerptsError.value = t('vault_invalid_response')
+          return
+        }
+        unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+        singleTypePrevCursor.value = null
+        items.value = response.items
+        listTotal.value = response.total
+        const hasPrev = response.hasPrev === true
+        hasPrevExcerpts.value = hasPrev
+        const responseWindowStart =
+          'windowStartIndex' in response ? response.windowStartIndex : undefined
+        windowStartIndex.value =
+          responseWindowStart ?? (hasPrev ? Math.max(0, response.total - response.items.length) : 0)
+        loadingPrevExcerptsError.value = ''
+        mergeNoteSummaries(response.noteSummaries, true)
+        rebuildListRows()
+        return
+      }
+
+      if (isAllBrowseMode.value) {
+        const response = await listVaultUnionPage({
+          limit: VAULT_UNION_PAGE_LIMIT,
+          cursor: null,
+          sort: VAULT_BROWSE_SORT,
+          direction: 'backward'
+        })
+        if (requestToken !== excerptListRequestToken) {
+          return
+        }
+        if (!response.ok) {
+          loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
+          return
+        }
+        const nextState = applyVaultUnionTailPage(response, VAULT_BROWSE_SORT)
+        unionPageState.value = nextState
+        singleTypePrevCursor.value = null
+        items.value = [...nextState.items]
+        listTotal.value = nextState.total
+        hasPrevExcerpts.value = nextState.hasPrev
+        windowStartIndex.value = nextState.windowStartIndex
+        loadingPrevExcerptsError.value = ''
+        mergeNoteSummaries(response.noteSummaries, true)
+        rebuildListRows()
+        return
+      }
+
+      const response = await listMemoryItems({
+        ...buildBrowseListPayload(VAULT_LIST_LIMIT, 0),
+        anchor: 'tail'
+      })
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (!response.ok) {
+        loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
+        return
+      }
+      if (!('items' in response)) {
+        loadingMoreExcerptsError.value = t('vault_invalid_response')
+        return
+      }
+      unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+      singleTypePrevCursor.value = extractUpdatedAtPrevCursor(response.prevCursor)
+      items.value = response.items
+      listTotal.value = response.total
+      const hasPrev = response.hasPrev === true && singleTypePrevCursor.value !== null
+      hasPrevExcerpts.value = hasPrev
+      windowStartIndex.value = hasPrev ? Math.max(0, response.total - response.items.length) : 0
+      loadingPrevExcerptsError.value = ''
+      mergeNoteSummaries(response.noteSummaries, true)
+      rebuildListRows()
+    } catch {
+      loadingMoreExcerptsError.value = tMemoryError('MEMORY_OPERATION_FAILED')
+    }
+  })().finally(() => {
+    loadingMoreExcerpts.value = false
+    if (jumpToTailInFlight === task) {
+      jumpToTailInFlight = null
+    }
+  })
+  jumpToTailInFlight = task
+  return task
+}
+
+/** 尾部窗口向上滚动接续：按游标前插更前一页，零重复零跳洞。 */
+async function loadPrevExcerpts(): Promise<void> {
+  if (showingBookmarkTreeBrowse.value || !hasPrevExcerpts.value) {
+    return
+  }
+  if (loadPrevExcerptsInFlight) {
+    return loadPrevExcerptsInFlight
+  }
+  if (loadingPrevExcerpts.value) {
+    return
+  }
+  if (hasActiveVaultQuery.value) {
+    if (windowStartIndex.value <= 0) {
+      hasPrevExcerpts.value = false
+      return
+    }
+  } else if (isAllBrowseMode.value) {
+    if (!canLoadPrevVaultUnionPage(unionPageState.value)) {
+      hasPrevExcerpts.value = false
+      return
+    }
+  } else if (singleTypePrevCursor.value === null) {
+    hasPrevExcerpts.value = false
+    return
+  }
+  loadingPrevExcerpts.value = true
+  loadingPrevExcerptsError.value = ''
+  const requestToken = ++excerptListRequestToken
+  let task: Promise<void> | null = null
+  task = (async () => {
+    try {
+      if (hasActiveVaultQuery.value) {
+        const nextOffset = Math.max(0, windowStartIndex.value - VAULT_LIST_LIMIT)
+        const fetchLimit = windowStartIndex.value - nextOffset
+        const response = await searchVaultItems(buildSearchVaultPayload(fetchLimit, nextOffset))
+        if (requestToken !== excerptListRequestToken) {
+          return
+        }
+        if (!response.ok) {
+          loadingPrevExcerptsError.value = tMemoryError(response.errorCode)
+          return
+        }
+        if (!('items' in response)) {
+          loadingPrevExcerptsError.value = t('vault_invalid_response')
+          return
+        }
+        const existingIds = new Set(items.value.map(item => item.id))
+        const prefix = response.items.filter(item => !existingIds.has(item.id))
+        items.value = [...prefix, ...items.value]
+        listTotal.value = response.total
+        windowStartIndex.value = nextOffset
+        hasPrevExcerpts.value = nextOffset > 0
+        mergeNoteSummaries(response.noteSummaries, false)
+        rebuildListRows()
+        return
+      }
+
+      if (isAllBrowseMode.value) {
+        const response = await listVaultUnionPage({
+          limit: VAULT_UNION_PAGE_LIMIT,
+          cursor: unionPageState.value.prevCursor,
+          sort: VAULT_BROWSE_SORT,
+          direction: 'backward'
+        })
+        if (requestToken !== excerptListRequestToken) {
+          return
+        }
+        if (!response.ok) {
+          loadingPrevExcerptsError.value = tMemoryError(response.errorCode)
+          return
+        }
+        const nextState = prependVaultUnionPrevPage(unionPageState.value, response)
+        unionPageState.value = nextState
+        items.value = [...nextState.items]
+        listTotal.value = nextState.total
+        hasPrevExcerpts.value = nextState.hasPrev
+        windowStartIndex.value = nextState.windowStartIndex
+        mergeNoteSummaries(response.noteSummaries, false)
+        rebuildListRows()
+        return
+      }
+
+      const response = await listMemoryItems({
+        ...buildBrowseListPayload(VAULT_LIST_LIMIT, 0),
+        beforeCursor: singleTypePrevCursor.value
+      })
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (!response.ok) {
+        loadingPrevExcerptsError.value = tMemoryError(response.errorCode)
+        return
+      }
+      if (!('items' in response)) {
+        loadingPrevExcerptsError.value = t('vault_invalid_response')
+        return
+      }
+      const existingIds = new Set(items.value.map(item => item.id))
+      const prefix = response.items.filter(item => !existingIds.has(item.id))
+      items.value = [...prefix, ...items.value]
+      listTotal.value = response.total
+      singleTypePrevCursor.value = extractUpdatedAtPrevCursor(response.prevCursor)
+      const nextHasPrev = response.hasPrev === true && singleTypePrevCursor.value !== null
+      hasPrevExcerpts.value = nextHasPrev
+      windowStartIndex.value = nextHasPrev ? Math.max(0, windowStartIndex.value - prefix.length) : 0
+      mergeNoteSummaries(response.noteSummaries, false)
+      rebuildListRows()
+    } catch {
+      loadingPrevExcerptsError.value = tMemoryError('MEMORY_OPERATION_FAILED')
+    }
+  })().finally(() => {
+    loadingPrevExcerpts.value = false
+    if (loadPrevExcerptsInFlight === task) {
+      loadPrevExcerptsInFlight = null
+    }
+  })
+  loadPrevExcerptsInFlight = task
+  return task
+}
+
+/** 尾部窗口下点击置顶：直接回到头部首屏窗口。 */
+async function jumpToHeadExcerpts(): Promise<void> {
+  if (showingBookmarkTreeBrowse.value) {
+    return
+  }
+  await loadFlatAssetList()
 }
 
 /** 书签同步失败后重试：sync OFF 时只 toast 指路；否则复用 ENSURE。 */
@@ -1920,6 +2201,7 @@ function failFlatAssetListLoad(message: string): void {
   listTotal.value = 0
   listRows.value = []
   unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+  resetTailWindowState()
 }
 
 async function loadFlatAssetList() {
@@ -1944,6 +2226,7 @@ async function loadFlatAssetList() {
         return
       }
       unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+      resetTailWindowState()
       loadingMoreExcerptsError.value = ''
       items.value = response.items
       listTotal.value = response.total
@@ -1968,6 +2251,7 @@ async function loadFlatAssetList() {
       }
       const nextState = applyVaultUnionFirstPage(response, VAULT_BROWSE_SORT)
       unionPageState.value = nextState
+      resetTailWindowState()
       loadingMoreExcerptsError.value = ''
       items.value = [...nextState.items]
       listTotal.value = nextState.total
@@ -1992,6 +2276,7 @@ async function loadFlatAssetList() {
     }
 
     unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+    resetTailWindowState()
     loadingMoreExcerptsError.value = ''
     items.value = response.items
     listTotal.value = response.total
@@ -2770,6 +3055,7 @@ onMounted(() => {
     listRows.value = []
     listTotal.value = 0
     unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
+    resetTailWindowState()
     autoExtractIndex.value = new Map()
     bookmarkIndex.value = null
     void refreshProfileOwnerId()
@@ -3093,11 +3379,18 @@ onUnmounted(() => {
             :show-import-highlights-cta="showImportHighlightsEmptyCta"
             :list-reset-key="vaultListResetKey"
             :load-more-page="loadMoreExcerpts"
+            :top-placeholder-count="windowStartIndex"
+            :has-prev-excerpts="hasPrevExcerpts"
+            :loading-prev-excerpts="loadingPrevExcerpts"
+            :loading-prev-excerpts-error="loadingPrevExcerptsError"
+            :jump-to-tail-page="jumpToTailExcerpts"
+            :jump-to-head-page="jumpToHeadExcerpts"
             @retry="loadPanel"
             @open-import-highlights="openImportHighlightsModal"
             @retry-bookmark-import="retryBookmarkImport"
             @retry-cloud-pull="handleRetryCloudPull"
             @load-more="loadMoreExcerpts"
+            @load-prev="loadPrevExcerpts"
             @activate="handleVaultRowActivate"
             @request-delete="openSingleDeleteConfirm"
             @open-bookmark="handleOpenBookmark"

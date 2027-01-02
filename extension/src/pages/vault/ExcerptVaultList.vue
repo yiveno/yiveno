@@ -16,6 +16,7 @@ import {
   EXCERPT_VAULT_TITLED_ROW_HEIGHT,
   excerptVaultRowContentFingerprint,
   excerptVaultRowUsesTitledHeight,
+  getExcerptVaultRowStride,
   getExcerptVaultRowStrideForRow,
   shouldAcceptExcerptMeasuredStride
 } from '@/core/memory/vault-excerpt-virtual-list'
@@ -91,6 +92,18 @@ const props = withDefaults(
     listResetKey?: string
     /** 置底续载复用的异步分页回调（与 loadMore 同通道）。 */
     loadMorePage?: (() => Promise<void> | void) | undefined
+    /** 尾部窗口上方虚拟占位条数（>0 表示当前为尾部窗口，向上滚动按游标接续）。 */
+    topPlaceholderCount?: number
+    /** 窗口上方是否仍有未加载的前置页。 */
+    hasPrev?: boolean
+    /** 向上接续请求中。 */
+    loadingPrev?: boolean
+    /** 向上接续失败文案；非空时顶部行内重试。 */
+    loadingPrevError?: string
+    /** 尾部直达回调（置底按钮单次直达全集尾页）。 */
+    jumpToTailPage?: (() => Promise<void> | void) | undefined
+    /** 头部直达回调（尾部窗口下点置顶回跳首屏）。 */
+    jumpToHeadPage?: (() => Promise<void> | void) | undefined
   }>(),
   {
     hasMore: false,
@@ -103,7 +116,13 @@ const props = withDefaults(
     cloudSyncContext: null,
     totalCount: null,
     listResetKey: '',
-    loadMorePage: undefined
+    loadMorePage: undefined,
+    topPlaceholderCount: 0,
+    hasPrev: false,
+    loadingPrev: false,
+    loadingPrevError: '',
+    jumpToTailPage: undefined,
+    jumpToHeadPage: undefined
   }
 )
 
@@ -120,6 +139,7 @@ const emit = defineEmits<{
   /** 摘录悬停工具条删除请求（交父级打开确认弹窗 + 碎纸仪式） */
   requestDelete: [row: ExcerptVaultListRow]
   loadMore: []
+  loadPrev: []
 }>()
 
 const VIRTUAL_OVERSCAN = 8
@@ -179,11 +199,20 @@ watch(
   { immediate: true }
 )
 
+/** 尾部窗口上方虚拟占位高度（px）；0 表示锚定列表头部。 */
+const topPlaceholderHeight = computed(
+  () => Math.max(0, props.topPlaceholderCount) * getExcerptVaultRowStride(true)
+)
+
+const totalSpacerHeight = computed(() => topPlaceholderHeight.value + rowMetrics.value.totalHeight)
+
+const localScrollTop = computed(() => Math.max(0, scrollTop.value - topPlaceholderHeight.value))
+
 const visibleSlice = computed(() =>
   resolveBookmarkVaultVisibleSlice(
     rowMetrics.value,
     props.rows.length,
-    scrollTop.value,
+    localScrollTop.value,
     viewportHeight.value,
     VIRTUAL_OVERSCAN
   )
@@ -206,7 +235,69 @@ const { previewObjectUrlFor } = useBookmarkOgPreviewVirtualList({
   loadKeys: visibleBookmarkOgPreviewKeys
 })
 
-const handleScroll = createVaultVirtualScrollHandler(scrollTop)
+const baseHandleScroll = createVaultVirtualScrollHandler(scrollTop)
+
+function tryEmitLoadPrev(): void {
+  if (!props.hasPrev || props.loadingPrev || props.loadingPrevError) {
+    return
+  }
+  emit('loadPrev')
+}
+
+function maybeTriggerLoadPrev(): void {
+  const container = scrollContainerRef.value
+  if (!container || !props.hasPrev || props.loadingPrev || props.loadingPrevError) {
+    return
+  }
+  if (container.scrollTop <= topPlaceholderHeight.value + VAULT_FLAT_LIST_LOAD_ROOT_MARGIN_PX) {
+    tryEmitLoadPrev()
+  }
+}
+
+function handleScroll(event: Event): void {
+  baseHandleScroll(event)
+  maybeTriggerLoadPrev()
+}
+
+/** 向上前插页时锚定原先首条卡片的视口相对位置，防止滚动跳动。 */
+watch(
+  [() => props.rows, topPlaceholderHeight],
+  ([nextRows, nextTopHeight], [prevRows, oldTopHeight]) => {
+    const anchorId = prevRows?.[0]?.id ?? null
+    if (!anchorId || nextRows.length === 0 || nextRows[0]?.id === anchorId) {
+      return
+    }
+    const anchorIndex = nextRows.findIndex(row => row.id === anchorId)
+    if (anchorIndex <= 0) {
+      return
+    }
+    const newAnchorOffset = rowMetrics.value.offsets[anchorIndex] ?? 0
+    const delta = nextTopHeight + newAnchorOffset - oldTopHeight
+    if (delta === 0) {
+      return
+    }
+    void nextTick(() => {
+      const container = scrollContainerRef.value
+      if (!container) {
+        return
+      }
+      const nextScrollTop = Math.max(0, container.scrollTop + delta)
+      container.scrollTop = nextScrollTop
+      scrollTop.value = nextScrollTop
+    })
+  }
+)
+
+watch(
+  () => props.loadingPrev,
+  (busy, wasBusy) => {
+    if (wasBusy === true && busy === false) {
+      void nextTick(() => {
+        maybeTriggerLoadPrev()
+      })
+    }
+  }
+)
 
 let resizeObserver: ResizeObserver | null = null
 /** 底部预取哨兵（无缝 loadMore）。 */
@@ -566,10 +657,35 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
       :aria-label="listAriaLabel || t('vault_tab_excerpts')"
       @scroll="handleScroll"
     >
-      <div class="excerpt-vault-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
+      <div class="excerpt-vault-spacer" :style="{ height: `${totalSpacerHeight}px` }">
+        <div
+          v-if="loadingPrev || loadingPrevError"
+          class="excerpt-vault-head-status"
+          data-testid="excerpt-vault-head-status"
+          :style="{
+            transform: `translateY(${Math.max(0, topPlaceholderHeight - EXCERPT_VAULT_TITLED_ROW_HEIGHT)}px)`
+          }"
+        >
+          <p v-if="loadingPrev" class="excerpt-vault-load-status" role="status">
+            {{ t('vault_loading') }}
+          </p>
+          <div v-else-if="loadingPrevError" class="excerpt-vault-load-more-error" role="alert">
+            <p class="excerpt-vault-load-status">{{ loadingPrevError }}</p>
+            <AppButton
+              type="button"
+              variant="outlined"
+              :title="t('vault_retry')"
+              :aria-label="t('vault_retry')"
+              @click="emit('loadPrev')"
+            >
+              <AppIcon name="refresh" size="18px" />
+              <span>{{ t('vault_retry') }}</span>
+            </AppButton>
+          </div>
+        </div>
         <div
           class="excerpt-vault-window"
-          :style="{ transform: `translateY(${visibleSlice.paddingTop}px)` }"
+          :style="{ transform: `translateY(${topPlaceholderHeight + visibleSlice.paddingTop}px)` }"
         >
           <div
             v-for="row in renderedRows"
@@ -759,12 +875,15 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
       <AppScrollJump
         :target="scrollContainerRef"
         :has-more="hasMore"
+        :has-prev="hasPrev"
         :loaded-count="rows.length"
         :total-count="totalCount ?? null"
         :loading-more="loadingMore"
         :load-more-error="loadingMoreError"
         :reset-key="listResetKey"
         :load-more-page="loadMorePage"
+        :jump-to-tail-page="jumpToTailPage"
+        :jump-to-head-page="jumpToHeadPage"
       />
     </div>
   </div>
@@ -794,6 +913,18 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
 .excerpt-vault-spacer {
   position: relative;
   width: 100%;
+}
+
+.excerpt-vault-head-status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100px;
 }
 
 .excerpt-vault-window {

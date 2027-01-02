@@ -81,6 +81,18 @@ const props = withDefaults(
     listResetKey?: string
     /** 复用既有分页通道的异步续页回调（供置底循环加载）。 */
     loadMorePage?: (() => Promise<void> | void) | undefined
+    /** 尾部窗口上方虚拟占位条数。 */
+    topPlaceholderCount?: number
+    /** 窗口上方是否仍有未加载的前置页。 */
+    hasPrevExcerpts?: boolean
+    /** 向上接续请求中。 */
+    loadingPrevExcerpts?: boolean
+    /** 向上接续失败文案。 */
+    loadingPrevExcerptsError?: string
+    /** 尾部直达回调（置底单次直达全集尾页）。 */
+    jumpToTailPage?: (() => Promise<void> | void) | undefined
+    /** 头部直达回调（尾部窗口点置顶回首屏）。 */
+    jumpToHeadPage?: (() => Promise<void> | void) | undefined
   }>(),
   {
     listAriaLabel: '',
@@ -90,7 +102,13 @@ const props = withDefaults(
     memoryOwnerId: null,
     showImportHighlightsCta: false,
     listResetKey: '',
-    loadMorePage: undefined
+    loadMorePage: undefined,
+    topPlaceholderCount: 0,
+    hasPrevExcerpts: false,
+    loadingPrevExcerpts: false,
+    loadingPrevExcerptsError: '',
+    jumpToTailPage: undefined,
+    jumpToHeadPage: undefined
   }
 )
 
@@ -100,6 +118,7 @@ const emit = defineEmits<{
   /** 空库云拉回失败：重试 SET_SYNC_ENABLED(true) */
   retryCloudPull: []
   loadMore: []
+  loadPrev: []
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
   requestDelete: [row: ExcerptVaultListRow]
   openBookmark: [
@@ -563,10 +582,17 @@ function flatSkeletonPreset(index: number): (typeof FLAT_SKELETON_LINE_PRESETS)[
           :total-count="result.total"
           :list-reset-key="listResetKey"
           :load-more-page="loadMorePage"
+          :top-placeholder-count="topPlaceholderCount"
+          :has-prev="hasPrevExcerpts"
+          :loading-prev="loadingPrevExcerpts"
+          :loading-prev-error="loadingPrevExcerptsError"
+          :jump-to-tail-page="jumpToTailPage"
+          :jump-to-head-page="jumpToHeadPage"
           @activate="(event, row) => emit('activate', event, row)"
           @request-delete="row => emit('requestDelete', row)"
           @open-bookmark="payload => emit('openBookmark', payload)"
           @load-more="emit('loadMore')"
+          @load-prev="emit('loadPrev')"
         />
       </div>
     </template>
