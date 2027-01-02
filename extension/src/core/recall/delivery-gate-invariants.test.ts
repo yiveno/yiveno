@@ -53,6 +53,7 @@ import {
   memoryItemMatchesObjectTypeForHardGate,
   recallByKeywordWithParsedClue
 } from '@/core/recall/orchestrate-keyword-recall'
+import { isObjectTypeHedged } from '@/core/recall/hedged-soft-gate'
 import {
   clueImpliesSongObjectType,
   parseRecallClue,
@@ -4375,7 +4376,8 @@ describe('1-102-4 · B03 媒体类型表面不降格内容词 + firm 媒体交�
     })
     const clue = '好像是首歌，讲夜雨随记'
     const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
-    expect(parsed.hedgedObjectTypes).toContain('song')
+    expect(parsed.objectTypes).toContain('song')
+    expect(isObjectTypeHedged(parsed, 'song')).toBe(true)
     const res = recallByKeywordWithParsedClue([noteItem, qqSong], clue, {
       nowMs: NOW_MS,
       parsed

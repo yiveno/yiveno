@@ -193,7 +193,8 @@ function makeBookmark(id: string, updatedAt: string): MemoryItem {
     type: 'bookmark',
     payload: {
       title: `Bookmark ${id}`,
-      url: makeTestUrl(TEST_BOOKMARK_HOST, id)
+      url: makeTestUrl(TEST_BOOKMARK_HOST, id),
+      domain: TEST_BOOKMARK_HOST
     },
     clues: {
       keywords: [],
