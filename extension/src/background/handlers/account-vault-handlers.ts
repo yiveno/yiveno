@@ -24,10 +24,12 @@ import type {
   AckPrivacyNoticeResponse
 } from '@/core/messaging/account-sync-messages'
 
-import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
+import {
+  assembleCurrentOwnerLocalMemoryBackup,
+  stripEmbeddingsFromBackupItems
+} from '@/application/capture/assemble-local-memory-export'
 import { resetLocalMediaSyncState } from '@/application/sync/media-byte-sync'
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
-import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
 import {
   getAccountBinding,
@@ -106,11 +108,11 @@ export async function handleResolveLoginMigration(
       return { ok: true, action: 'import', ...result }
     }
     if (action === 'export') {
-      // UI 已改页面侧组装；遗留消息路径仍剥向量，避免 IPC 撞上限
+      // UI 已改页面侧组装；遗留消息路径仍剥向量与本地派生索引键，避免 IPC 撞上限
       const payload = await exportLoginMigrationBackup(accountId)
       const stripped = {
         ...payload,
-        items: stripMemoryItemsEmbeddingsForUi(payload.items)
+        items: stripEmbeddingsFromBackupItems(payload.items)
       }
       flowOk('Identity', 'RESOLVE_LOGIN_MIGRATION', startedAt, {
         action,

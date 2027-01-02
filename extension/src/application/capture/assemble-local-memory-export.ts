@@ -42,9 +42,18 @@ export type AssembledLocalMemoryBackup = {
   portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>>
 }
 
-/** 剥离 MemoryItem 列表上的本机向量字段。 */
+/** 剥离 MemoryItem 列表上的本机向量与本地派生索引键（savedAt / activeUpdatedAt / activeSavedAt）。 */
 export function stripEmbeddingsFromBackupItems(items: readonly MemoryItem[]): MemoryItem[] {
-  return items.map(stripMemoryItemEmbeddingsForUi)
+  return items.map(item => {
+    const withoutEmbeddings = stripMemoryItemEmbeddingsForUi(item)
+    const {
+      savedAt: _dropSavedAt,
+      activeUpdatedAt: _dropActiveUpdatedAt,
+      activeSavedAt: _dropActiveSavedAt,
+      ...rest
+    } = withoutEmbeddings
+    return rest
+  })
 }
 
 /**

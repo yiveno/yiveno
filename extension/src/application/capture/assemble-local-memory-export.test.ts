@@ -128,6 +128,9 @@ function excerptWithEmbedding(id: string): MemoryItem {
     type: 'text_excerpt',
     createdAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
+    savedAt: '2026-12-01T00:00:00.000Z',
+    activeUpdatedAt: '2026-12-01T00:00:00.000Z',
+    activeSavedAt: '2026-12-01T00:00:00.000Z',
     payload: {
       selectedText: 'hello',
       pageTitle: 'Page',
@@ -162,15 +165,18 @@ describe('assemble-local-memory-export', () => {
     listPortraitTombstonesMock.mockResolvedValue([])
   })
 
-  it('stripEmbeddingsFromBackupItems 去掉 embedding 三字段', () => {
+  it('stripEmbeddingsFromBackupItems 去掉 embedding 与本地派生索引键', () => {
     const [stripped] = stripEmbeddingsFromBackupItems([excerptWithEmbedding('a')])
     expect(stripped?.clues.embedding).toBeUndefined()
     expect(stripped?.clues.embeddingModel).toBeUndefined()
     expect(stripped?.clues.embeddingDim).toBeUndefined()
     expect(stripped?.clues.embeddingTextVersion).toBeUndefined()
+    expect(stripped).not.toHaveProperty('savedAt')
+    expect(stripped).not.toHaveProperty('activeUpdatedAt')
+    expect(stripped).not.toHaveProperty('activeSavedAt')
   })
 
-  it('assembleCurrentOwnerLocalMemoryBackup 载荷不含 embedding', async () => {
+  it('assembleCurrentOwnerLocalMemoryBackup 载荷不含 embedding 与本地派生索引键', async () => {
     listAllByOwnerIdMock.mockResolvedValue([excerptWithEmbedding('item-1')])
     const payload = await assembleCurrentOwnerLocalMemoryBackup()
     expect(listAllByOwnerIdMock).toHaveBeenCalledWith('owner-1', { includeDeleted: true })
@@ -181,6 +187,9 @@ describe('assemble-local-memory-export', () => {
     expect(payload.items[0]?.clues.embedding).toBeUndefined()
     expect(payload.items[0]?.clues.embeddingModel).toBeUndefined()
     expect(payload.items[0]?.clues.embeddingDim).toBeUndefined()
+    expect(payload.items[0]).not.toHaveProperty('savedAt')
+    expect(payload.items[0]).not.toHaveProperty('activeUpdatedAt')
+    expect(payload.items[0]).not.toHaveProperty('activeSavedAt')
   })
 
   it('assembleLoginMigrationLocalMemoryBackup 剥向量；未登录抛 SYNC_NOT_AUTHENTICATED', async () => {

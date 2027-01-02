@@ -28,7 +28,8 @@ export const MEMORY_SYNC_FETCH_TIMEOUT_MS = 30_000
 /**
  * v1：embedding 仅本机；上云前剥离，避免大向量同步与跨端模型不一致。
  * 同剥：`embeddingModel` / `embeddingDim` / `embeddingTextVersion`。
- * 摘录 `dedupeSourceKey` 亦为本机派生索引键，不上云（Worker schema 不含该字段；拉回由落盘入口补键）。
+ * 本机派生索引键（`savedAt` / `activeUpdatedAt` / `activeSavedAt` / 摘录 `payload.dedupeSourceKey`）
+ * 亦不上云（Worker schema 不含这些字段；拉回由落盘入口 normalizeMemoryItemForPersist 补键）。
  * pull 回来的条目若无向量，由本机无感维护异步回填。
  */
 export function stripLocalOnlyClueFieldsForCloud(item: MemoryItem): MemoryItem {
@@ -37,7 +38,12 @@ export function stripLocalOnlyClueFieldsForCloud(item: MemoryItem): MemoryItem {
   delete clues.embeddingModel
   delete clues.embeddingDim
   delete clues.embeddingTextVersion
-  const { savedAt: _dropSavedAt, ...baseItem } = item
+  const {
+    savedAt: _dropSavedAt,
+    activeUpdatedAt: _dropActiveUpdatedAt,
+    activeSavedAt: _dropActiveSavedAt,
+    ...baseItem
+  } = item
   if (baseItem.type === 'text_excerpt') {
     const payload = { ...baseItem.payload }
     delete payload.dedupeSourceKey
