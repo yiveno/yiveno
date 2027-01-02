@@ -16,7 +16,7 @@
 ## Gemini 作业纪律
 
 - **只 commit，不 push**（提示词明示 push 除外）。
-- 汇报写入 `yiveno/.signal/outbox/<order_no>.json`。
+- 汇报写入 `yiveno/.signal/outbox/<order_no>.json`（字段契约：`order_no` / `report_md` / `git_head`；文件名=order_no；详规见 `yiveno-docs/specs/cursor-signal-relay-spec-2026-12-16.md`）。
 - **首步 gemini arm：** 写 `yiveno/.signal/gemini-signal-armed.txt`——首行订单号，第二行会话标题与当前时间戳，回读确认。
 
 ## 说明
