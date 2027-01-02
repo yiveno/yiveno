@@ -45,8 +45,6 @@ import type {
   GenerateGettingStartedClueSamplesResponse,
   GetBookmarkVaultTreeResponse,
   ImportBehaviorHistoryResponse,
-  ImportLocalMemoryMessage,
-  ImportLocalMemoryResponse,
   BookmarkSyncStalenessResponse
 } from '@/core/messaging/import-messages'
 import type {
@@ -642,14 +640,6 @@ export async function clearBehaviorHistoryMessage(): Promise<ClearBehaviorHistor
  * @deprecated 改用 callBackground('GET_BOOKMARK_SYNC_STALENESS', …) 同步关时未进库的 Chrome 书签叶子数（只读；面板打开探针一次）。 */
 export async function fetchBookmarkSyncStaleness(): Promise<BookmarkSyncStalenessResponse> {
   return callBackground('GET_BOOKMARK_SYNC_STALENESS') as Promise<BookmarkSyncStalenessResponse>
-}
-
-/**
- * @deprecated 改用 callBackground('IMPORT_LOCAL_MEMORY', …) 恢复本地 Backup JSON（含 L3）。 */
-export async function importLocalMemory(
-  payload: ImportLocalMemoryMessage['payload']
-): Promise<ImportLocalMemoryResponse> {
-  return callBackground('IMPORT_LOCAL_MEMORY', payload) as Promise<ImportLocalMemoryResponse>
 }
 
 /**

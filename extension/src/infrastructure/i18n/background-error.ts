@@ -1,7 +1,6 @@
 import type { AccountSyncErrorCode } from '@/core/messaging/account-sync-messages'
 import type { CommandsErrorCode } from '@/core/messaging/commands-messages'
 import type { ImportErrorCode } from '@/core/messaging/import-messages'
-import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
 import type { ChromeBookmarkImportErrorCode } from '@/core/memory/chrome-bookmark-import-state'
 import type { RecallErrorCode } from '@/core/messaging/recall-messages'
 import type { SettingsErrorCode } from '@/core/messaging/settings-messages'
@@ -83,15 +82,6 @@ const COMMANDS_ERROR_MESSAGE_KEYS: Record<CommandsErrorCode, MessageKey> = {
   NAVIGATE_TAB_FAILED: 'popup_navigate_tab_failed'
 }
 
-const LOCAL_MEMORY_IMPORT_ERROR_MESSAGE_KEYS: Record<LocalMemoryImportErrorCode, MessageKey> = {
-  LOCAL_IMPORT_INVALID_FORMAT: 'error_local_import_invalid_format',
-  LOCAL_IMPORT_UNSUPPORTED_VERSION: 'error_local_import_unsupported_version',
-  LOCAL_IMPORT_EMPTY: 'error_local_import_empty',
-  LOCAL_IMPORT_IN_PROGRESS: 'error_local_import_in_progress',
-  LOCAL_IMPORT_QUOTA_EXCEEDED: 'error_local_import_quota_exceeded',
-  LOCAL_IMPORT_FAILED: 'error_local_import_failed'
-}
-
 /** Settings errorCode → 用户文案。 */
 export function tSettingsError(errorCode: SettingsErrorCode): string {
   return t(SETTINGS_ERROR_MESSAGE_KEYS[errorCode])
@@ -164,9 +154,4 @@ export function tImportError(errorCode: ImportErrorCode): string {
 /** Commands errorCode → 用户文案。 */
 export function tCommandsError(errorCode: CommandsErrorCode): string {
   return t(COMMANDS_ERROR_MESSAGE_KEYS[errorCode])
-}
-
-/** 本地 Backup 恢复 errorCode → 用户文案。 */
-export function tLocalMemoryImportError(errorCode: LocalMemoryImportErrorCode): string {
-  return t(LOCAL_MEMORY_IMPORT_ERROR_MESSAGE_KEYS[errorCode])
 }
