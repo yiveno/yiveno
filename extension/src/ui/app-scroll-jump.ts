@@ -94,9 +94,6 @@ export interface ScrollToEdgeSmoothOptions extends ScrollToTrueBottomOptions {
   waitForSmoothSettle?: (() => Promise<void>) | undefined
 }
 
-/** @deprecated 请优先用 ScrollToEdgeSmoothOptions；保留别名兼容存量 import */
-export type ScrollToTrueBottomSmoothOptions = ScrollToEdgeSmoothOptions
-
 function defaultWaitForLayout(): Promise<void> {
   return new Promise<void>(resolve => {
     if (typeof requestAnimationFrame === 'function') {
