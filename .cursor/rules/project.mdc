@@ -36,7 +36,7 @@ alwaysApply: true
 
 ```
 ❌ 擅自 commit/push；主动问要不要 commit/push
-✅ 用户已要求 push 时：push/pre-push/门禁失败 → 自动修全部问题后重推，不停下询问；确修不动（secret/付费/不可逆/产品裁决）才汇报卡点
+✅ 用户已要求 push 时：push/pre-push 失败（含 typecheck/测试/knip/契约/构建等任一门禁）→ 必须自动修全部问题后重推；禁止停下询问、禁止三选一/二选一、禁止把 --no-verify 列为选项；仅 secret/付费/不可逆/产品裁决才汇报卡点
 ❌ checkout/restore/reset --hard 静默丢 WIP；主动写总结 Spec/CHANGELOG
 ❌ 文档脱节仍报完成；方案落地后再问要不要改文档；假二选一
 ❌ 灰名单冒充通解；持久交付物写 /tmp；Agent 跑任何 build*/watch（提示词写了也停交还）
