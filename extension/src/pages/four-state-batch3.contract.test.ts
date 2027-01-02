@@ -68,14 +68,14 @@ describe('批3 · 导入/恢复保留文件引用', () => {
     expect(modal).not.toMatch(/phase === 'error'[\s\S]{0,200}@click="resetToIdle"/)
   })
 
-  it('恢复失败保留 pendingRestoreFile + restoreError；钮可切重试', () => {
+  it('恢复已并入导入：设置页不再保留独立恢复入口与 restore 状态', () => {
     const data = read(resolve(settings, 'use-settings-page-data.ts'))
-    expect(data).toContain('pendingRestoreFile')
-    expect(data).toContain('restoreError')
-    expect(data).toContain('async function retryRestoreBackupFile')
+    expect(data).not.toContain('pendingRestoreFile')
+    expect(data).not.toContain('restoreError')
+    expect(data).not.toContain('retryRestoreBackupFile')
     const panels = read(resolve(settings, 'SettingsSectionPanels.vue'))
-    expect(panels).toContain('data-testid="settings-restore-backup"')
-    expect(panels).toMatch(/restoreError && pendingRestoreFile/)
+    expect(panels).not.toContain('data-testid="settings-restore-backup"')
+    expect(panels).not.toContain('settings_privacy_restore')
   })
 })
 

@@ -419,10 +419,8 @@ export const MESSAGE_KEYS = [
   'getting_started_you_found_something',
   'import_backup_error_empty',
   'import_backup_error_invalid',
-  'import_backup_error_settings_hint',
   'import_backup_error_too_large',
   'import_backup_error_unsupported_version',
-  'import_backup_open_settings_restore',
   'import_bookmark_html_body',
   'import_bookmark_html_step1',
   'import_bookmark_html_step2',
@@ -437,6 +435,14 @@ export const MESSAGE_KEYS = [
   'import_format_html',
   'import_format_json',
   'import_format_local_memory_backup',
+
+  'import_preview_full_backup_badge',
+
+  'import_preview_full_backup_notice',
+
+  'import_backup_restore_sidecar_corrupt',
+
+  'import_backup_restore_images_partial',
   'import_format_markdown',
   'import_format_plain_text',
   'import_format_unknown',
@@ -1298,10 +1304,6 @@ export const MESSAGE_KEYS = [
   'settings_privacy_export_done',
   'settings_privacy_export_media_note',
   'settings_privacy_open_policy',
-  'settings_privacy_restore',
-  'settings_privacy_restore_done',
-  'settings_privacy_restore_images_partial',
-  'settings_privacy_restore_sidecar_corrupt',
   'settings_privacy_sync_confirm',
   'settings_privacy_sync_consent_before',
   'settings_privacy_sync_consent_link',

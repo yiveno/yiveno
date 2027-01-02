@@ -31,7 +31,7 @@ export type ImportCandidate = {
 export type ImportParseResultKind =
   'candidates' | 'bookmark_html' | 'local_memory_backup' | 'local_memory_backup_error'
 
-/** 自家 Backup 信封解析失败码（与 Settings 恢复对齐 + 整包超限）。 */
+/** 自家 Backup 信封解析失败码（含整包超限）。 */
 export type LocalMemoryBackupImportParseErrorCode =
   | 'LOCAL_IMPORT_INVALID_FORMAT'
   | 'LOCAL_IMPORT_UNSUPPORTED_VERSION'
@@ -48,6 +48,8 @@ export type ImportParseResult = {
   bookmarkCount?: number | undefined
   /** 仅 kind=local_memory_backup：原始 JSON 文本，确认后走 merge/upsert */
   backupContent?: string | undefined
+  /** 仅 kind=local_memory_backup 且来源为退出保全 zip：原始 zip 字节，确认后恢复媒体 */
+  backupZipBytes?: Uint8Array | undefined
   /** 仅 kind=local_memory_backup_error */
   backupErrorCode?: LocalMemoryBackupImportParseErrorCode | undefined
 }

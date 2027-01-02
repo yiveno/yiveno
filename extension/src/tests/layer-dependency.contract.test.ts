@@ -295,16 +295,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/settings/use-settings-page-data.ts',
-    to: 'application/capture/import-local-memory-service',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page-data.ts',
-    to: 'application/capture/import-sign-out-preservation-zip',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/settings/use-settings-page-data.ts',
     to: 'infrastructure/browser/download-local-memory-envelope',
     tier: '随改动收敛'
   },
@@ -632,11 +622,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/ImportHighlightsModal.vue',
-    to: 'infrastructure/browser/extension-tab',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/vault/ImportHighlightsModal.vue',
     to: 'infrastructure/browser/open-chrome-bookmark-manager',
     tier: '随改动收敛'
   },
@@ -795,12 +780,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     from: 'ui/use-export-parcel-ritual.ts',
     to: 'infrastructure/browser/clipboard-and-download',
     tier: '随改动收敛'
-  },
-  {
-    from: 'ui/use-import-unbox-ritual.ts',
-    to: 'application/import/import-types',
-    tier: '随改动收敛',
-    typeOnly: true
   }
 ]
 

@@ -17,11 +17,6 @@ const flow = readFileSync(
   resolve(import.meta.dirname, '../pages/vault/use-import-highlights.ts'),
   'utf8'
 )
-const settingsHost = readFileSync(resolve(import.meta.dirname, 'ImportUnboxRitualHost.vue'), 'utf8')
-const settingsData = readFileSync(
-  resolve(import.meta.dirname, '../pages/settings/use-settings-page-data.ts'),
-  'utf8'
-)
 const parcelCss = readFileSync(
   resolve(import.meta.dirname, '../../../packages/design-tokens/css/parcel.css'),
   'utf8'
@@ -61,7 +56,6 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).not.toContain('shelfCount')
     expect(meta).not.toContain('shelfCount')
     expect(modal).not.toContain('import_unbox_shelf_count')
-    expect(settingsHost).not.toContain('import_unbox_shelf_count')
     // 货架顶品牌仍在；底栏仍有成功计数
     expect(vue).toContain('data-testid="import-unbox-shelf-brand"')
     expect(vue).toContain('iur-shelf-brand-wordmark')
@@ -139,10 +133,6 @@ describe('ImportUnboxRitual 契约', () => {
     expect(flow).not.toContain('undoLastImport')
     expect(play).not.toContain('playImportUnboxUndoRetract')
     expect(meta).not.toContain('titleUndone')
-    expect(settingsHost).not.toContain('showUndo')
-    expect(settingsData).toContain('prepareImportUnboxRitual')
-    expect(settingsData).not.toContain('showUndo')
-    expect(settingsData).not.toMatch(/showToastSuccess\(\s*t\('settings_privacy_restore_done'/)
     const undoBackend = readFileSync(
       resolve(import.meta.dirname, '../application/import/import-undo.ts'),
       'utf8'
@@ -311,14 +301,11 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).not.toContain('600 var(--text-body) / 1.3 var(--font-sans)')
     expect(vue).toMatch(/\.import-unbox-ritual__header,\s*\n\s*\.import-unbox-ritual__footer\s*\{/)
 
-    // 3) 关闭入口只留右上 X：导入弹窗 / Settings 恢复宿主无底栏取消关闭
+    // 3) 关闭入口只留右上 X：导入弹窗无底栏取消关闭
     expect(modal).toContain(':show-close-button="!modalLoading"')
     expect(modal).not.toContain('import_cancel')
     expect(modal).not.toContain('import_close')
     expect(modal).not.toContain('common_cancel')
-    expect(settingsHost).toContain(':show-close-button="true"')
-    expect(settingsHost).not.toContain('#actions')
-    expect(settingsHost).not.toContain('common_cancel')
 
     // 4) 失败浅底警示；舞台无失败文案重复
     expect(vue).not.toContain('data-part="failed-tag"')

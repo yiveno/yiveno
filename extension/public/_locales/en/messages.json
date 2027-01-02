@@ -2198,23 +2198,6 @@
   "settings_privacy_export_done": {
     "message": "Exported from this device"
   },
-  "settings_privacy_restore": {
-    "message": "Restore backup"
-  },
-  "settings_privacy_restore_done": {
-    "message": "Restored $ITEMS$ saved items and $NOTES$ notes (skipped $SKIPPED$)",
-    "placeholders": {
-      "ITEMS": {
-        "content": "$1"
-      },
-      "NOTES": {
-        "content": "$2"
-      },
-      "SKIPPED": {
-        "content": "$3"
-      }
-    }
-  },
   "settings_privacy_delete_cloud": {
     "message": "Delete cloud data"
   },
@@ -3185,7 +3168,7 @@
     "message": "Couldn’t clear page previews. Try again."
   },
   "settings_privacy_export_media_note": {
-    "message": "JSON backups don't include saved images—you can re-save them in Vault after restoring.",
+    "message": "JSON backups don't include saved images. To restore, open Import highlights in Vault and select your backup file—you can re-save images afterward.",
     "description": "UI string"
   },
   "detail_title": {
@@ -6196,17 +6179,6 @@
   "settings_sign_out_clear_incomplete": {
     "message": "Clearing didn’t finish. You’re still signed in. You can retry."
   },
-  "settings_privacy_restore_images_partial": {
-    "message": "$COUNT$ images couldn’t be restored from the file. Other items were restored.",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_privacy_restore_sidecar_corrupt": {
-    "message": "The backup file is damaged; images weren’t restored."
-  },
   "settings_data_clear_device": {
     "message": "Clear data on this device"
   },
@@ -6444,17 +6416,11 @@
   "import_backup_error_invalid": {
     "message": "This looks like a Yiveno backup, but the file is damaged or unreadable."
   },
-  "import_backup_error_settings_hint": {
-    "message": "Restore from Settings → Data management, or pick another file."
-  },
   "import_backup_error_too_large": {
-    "message": "This backup is larger than the restore limit (same as Settings restore)."
+    "message": "This backup is larger than the restore limit."
   },
   "import_backup_error_unsupported_version": {
     "message": "This backup uses a newer format this build cannot restore."
-  },
-  "import_backup_open_settings_restore": {
-    "message": "Open Settings restore"
   },
   "import_unbox_notes_count": {
     "message": "$COUNT$ notes restored",
@@ -6561,7 +6527,7 @@
     "message": "Non-text file"
   },
   "import_format_local_memory_backup": {
-    "message": "Yiveno backup"
+    "message": "Yiveno full backup"
   },
   "import_format_plain_text": {
     "message": "Plain text"
@@ -6730,5 +6696,26 @@
   },
   "ui_scroll_to_bottom_progress_indeterminate": {
     "message": "Getting remaining items…"
+  },
+  "import_preview_full_backup_badge": {
+    "message": "Full backup",
+    "description": "Badge in import preview when the selected file is a Yiveno full backup"
+  },
+  "import_preview_full_backup_notice": {
+    "message": "Confirming restores highlights, notes, preferences, and saved images, keeping the newer version of existing items.",
+    "description": "Notice in import preview explaining full backup restore semantics"
+  },
+  "import_backup_restore_sidecar_corrupt": {
+    "message": "The backup file is damaged; images weren’t restored.",
+    "description": "Shown when a preservation zip sidecar is damaged during backup restore in import"
+  },
+  "import_backup_restore_images_partial": {
+    "message": "$COUNT$ images couldn’t be restored from the file. Other items were restored.",
+    "description": "Shown when some images could not be restored from a preservation zip in import",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

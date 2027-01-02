@@ -221,8 +221,6 @@ export function useSettingsPageStateB() {
   const bookmarkImportListeningCell = { value: false }
   /** 分区内登录进行中。 */
   const signingIn = ref(false)
-  const restoreWorking = ref(false)
-  const restoreFileInputRef = ref<HTMLInputElement | null>(null)
 
   /** 官网隐私政策 / 服务条款全文 URL。 */
   const websiteBaseUrl = getWebsiteBaseUrl()
@@ -444,8 +442,6 @@ export function useSettingsPageStateB() {
     chromeBookmarkImportErrorCode,
     bookmarkImportListeningCell,
     signingIn,
-    restoreWorking,
-    restoreFileInputRef,
     websiteBaseUrl,
     privacyPolicyUrl,
     termsOfServiceUrl,

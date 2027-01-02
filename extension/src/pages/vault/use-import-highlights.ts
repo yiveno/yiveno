@@ -86,6 +86,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const bookmarkHtmlCount = ref(0)
   const importCandidates = shallowRef<ImportCandidate[]>([])
   const backupContent = ref<string | null>(null)
+  const backupZipBytes = shallowRef<Uint8Array | null>(null)
   /** 最近一次选中的文件；失败重试可直接再 ingest，勿逼用户重选。 */
   const lastIngestFiles = shallowRef<File[]>([])
   const importProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 })
@@ -109,6 +110,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     bookmarkHtmlCount.value = 0
     importCandidates.value = []
     backupContent.value = null
+    backupZipBytes.value = null
     lastIngestFiles.value = []
     importProgress.value = { done: 0, total: 0 }
     importCancelling.value = false
@@ -174,6 +176,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     }
 
     backupContent.value = acc.backupContent
+    backupZipBytes.value = acc.backupZipBytes
     importCandidates.value = [...acc.candidates]
     try {
       const previewResult = await withTimeout(
@@ -205,7 +208,8 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     try {
       const report = backup
         ? await deps.commitBackup(backup, {
-            fileName: importFileLabel.value || 'backup.json'
+            fileName: importFileLabel.value || 'backup.json',
+            zipBytes: backupZipBytes.value
           })
         : await deps.commit(
             importCandidates.value,

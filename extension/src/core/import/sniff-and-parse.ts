@@ -134,6 +134,21 @@ async function parseZipBytes(fileName: string, bytes: Uint8Array): Promise<Impor
   if (rawEntries.length === 0) {
     throw new Error('import_zip_empty')
   }
+  // 嗅探退出保全 zip（顶层含 backup.json 且为自家 Backup 信封）
+  const backupEntry = rawEntries.find(entry => entry.path === 'backup.json')
+  if (backupEntry && backupEntry.bytes.byteLength > 0 && !looksBinary(backupEntry.bytes)) {
+    try {
+      const backupText = decodeImportText(backupEntry.bytes)
+      const backupResult = tryParseLocalMemoryBackupFile(backupText)
+      if (backupResult) {
+        return backupResult.kind === 'local_memory_backup'
+          ? { ...backupResult, backupZipBytes: bytes }
+          : backupResult
+      }
+    } catch {
+      // 无法按 UTF-8 解码则按普通 zip 处理
+    }
+  }
   const { entries, skipped } = filterZipEntriesWithLimits(rawEntries, fileName)
   const candidates: ImportCandidate[] = []
   for (const entry of entries) {

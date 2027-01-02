@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, type ComponentPublicInstance } from 'vue'
+import { computed, inject } from 'vue'
 import { resolveInterfaceAnimationEnabled } from '@/core/settings/interface-animation'
 import { prefersReducedMotion } from '@/ui/prefers-reduced-motion'
 import {
@@ -42,11 +42,6 @@ import type { AccountDeviceListItem } from '@/core/messaging/account-sync-messag
 defineOptions({ name: 'SettingsSectionPanels' })
 
 const page = inject<SettingsPageController>('settingsPage')!
-
-/** 模板 ref 绑定：controller 内为 Ref，须写 .value。 */
-function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): void {
-  page.restoreFileInputRef.value = el as HTMLInputElement | null
-}
 
 const {
   accountDisplayName,
@@ -124,10 +119,6 @@ const {
   handleDualThreadContributeToggle,
   handleDeleteDualThreadContributedSketches,
   handleOpenShortcutsPage,
-  handlePickRestoreBackupFile,
-  handleRestoreBackupFileSelected,
-  pendingRestoreFile,
-  restoreError,
   handleSelectionToolbarActionToggle,
   handleSelectionToolbarActionsReorder,
   handleVoiceRecallOpenToggle,
@@ -169,7 +160,6 @@ const {
   faqUrl,
   pricingUrl,
   privacyPolicyUrl,
-  restoreWorking,
   supportUrl,
   savingAiFeatures,
   savingContentExtract,
@@ -2201,7 +2191,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     syncLocalCount === 0 ||
                     dataWorking ||
                     exportWorking ||
-                    restoreWorking ||
                     signingOut
                   "
                   :aria-busy="dataWorking ? 'true' : undefined"
@@ -2409,9 +2398,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   type="button"
                   variant="outlined"
                   data-testid="settings-clear-page-previews"
-                  :disabled="
-                    mediaUsageClearWorking || dataWorking || exportWorking || restoreWorking
-                  "
+                  :disabled="mediaUsageClearWorking || dataWorking || exportWorking"
                   :aria-busy="mediaUsageClearWorking ? 'true' : undefined"
                   :title="
                     mediaUsageClearWorking
@@ -2451,7 +2438,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <AppButton
                   type="button"
                   variant="outlined"
-                  :disabled="exportWorking || restoreWorking || dataWorking || signingOut"
+                  :disabled="exportWorking || dataWorking || signingOut"
                   :aria-busy="exportWorking ? 'true' : undefined"
                   :title="
                     exportWorking ? t('settings_privacy_working') : t('settings_privacy_export')
@@ -2470,62 +2457,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </AppButton>
               </template>
             </AppFieldRow>
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">{{ t('settings_privacy_restore') }}</p>
-              </div>
-              <div class="settings-field-row__value">
-                <input
-                  :ref="bindRestoreFileInput"
-                  type="file"
-                  class="settings-file-input ui-visually-hidden"
-                  accept=".json,.zip,application/json,application/zip"
-                  tabindex="-1"
-                  aria-hidden="true"
-                  :aria-label="t('settings_privacy_restore')"
-                  @change="handleRestoreBackupFileSelected"
-                />
-                <AppButtonGroup justify="end" :wrap="false">
-                  <span v-if="restoreError" class="settings-preferred-name-error" role="alert">{{
-                    restoreError
-                  }}</span>
-                  <AppButton
-                    type="button"
-                    variant="outlined"
-                    :disabled="restoreWorking || exportWorking || dataWorking || signingOut"
-                    :aria-busy="restoreWorking ? 'true' : undefined"
-                    :title="
-                      restoreWorking
-                        ? t('settings_privacy_working')
-                        : restoreError && pendingRestoreFile
-                          ? t('action_retry')
-                          : t('settings_privacy_restore')
-                    "
-                    :aria-label="
-                      restoreWorking
-                        ? t('settings_privacy_working')
-                        : restoreError && pendingRestoreFile
-                          ? t('action_retry')
-                          : t('settings_privacy_restore')
-                    "
-                    data-testid="settings-restore-backup"
-                    @click="handlePickRestoreBackupFile"
-                  >
-                    <AppIcon
-                      :name="restoreError && pendingRestoreFile ? 'refresh' : 'upload'"
-                      size="18px"
-                    />
-                    <span>{{
-                      restoreWorking
-                        ? t('settings_privacy_working')
-                        : restoreError && pendingRestoreFile
-                          ? t('action_retry')
-                          : t('settings_privacy_restore')
-                    }}</span>
-                  </AppButton>
-                </AppButtonGroup>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -2557,7 +2488,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     (syncLocalCount === 0 && !hasClearableLocalResidue) ||
                     dataWorking ||
                     exportWorking ||
-                    restoreWorking ||
                     signingOut
                   "
                   :aria-busy="dataWorking || signingOut ? 'true' : undefined"

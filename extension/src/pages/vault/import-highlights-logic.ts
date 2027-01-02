@@ -31,6 +31,8 @@ export type ImportParseAccumulator = {
   fileReadErrors: ImportFileReadError[]
   /** 自家 Backup 原文（单文件命中时） */
   backupContent: string | null
+  /** 退出保全 zip 原始字节（单文件命中保全 zip 时） */
+  backupZipBytes: Uint8Array | null
   backupErrorCode: LocalMemoryBackupImportParseErrorCode | null
 }
 
@@ -43,6 +45,7 @@ export function createEmptyParseAccumulator(): ImportParseAccumulator {
     bookmarkHtmlFileNames: [],
     fileReadErrors: [],
     backupContent: null,
+    backupZipBytes: null,
     backupErrorCode: null
   }
 }
@@ -72,6 +75,7 @@ export function applyParseResultToAccumulator(
     // 多文件时只保留首个 Backup；后续 Backup 记 skipped unsupported
     if (acc.backupContent == null && result.backupContent) {
       acc.backupContent = result.backupContent
+      acc.backupZipBytes = result.backupZipBytes ?? null
     } else {
       acc.skipped.push({ path: fileName, reason: 'unsupported' })
     }

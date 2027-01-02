@@ -1,21 +1,18 @@
-/** 设置页域：导出 / 恢复 / 清本地库 / 媒体用量（纯重构，零行为变化）。 */
-import { ref, type Ref } from 'vue'
+/** 设置页域：导出 / 清本地库 / 媒体用量（纯重构，零行为变化）。 */
+import type { Ref } from 'vue'
 import {
   authSignOut,
   clearLocalMemory,
   clearLocalRecallAdaptation,
   clearPagePreviewCache,
-  getMemoryMediaUsage,
-  importLocalMemory
+  getMemoryMediaUsage
 } from '@/infrastructure/messaging/background-client'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
-import { LocalMemoryImportError } from '@/application/capture/import-local-memory-service'
-import { importSignOutPreservationZip } from '@/application/capture/import-sign-out-preservation-zip'
 import {
   localMemoryBackupFilename,
   prepareLocalMemoryBackup
 } from '@/infrastructure/browser/download-local-memory-envelope'
-import { tAccountSyncError, tLocalMemoryImportError } from '@/infrastructure/i18n/background-error'
+import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -23,7 +20,6 @@ import {
   resolveExportParcelRecipientName
 } from '@/ui/export-parcel-ritual-meta'
 import { prepareExportParcelRitual } from '@/ui/use-export-parcel-ritual'
-import { prepareImportUnboxRitual } from '@/ui/use-import-unbox-ritual'
 
 type SettingsConfirmAction =
   | 'clear_local'
@@ -44,14 +40,12 @@ export type UseSettingsPageDataDeps = {
   confirmDialogAction: Ref<SettingsConfirmAction | null>
   confirmDialogError: Ref<string>
   exportWorking: Ref<boolean>
-  restoreWorking: Ref<boolean>
   mediaUsageTotalBytes: Ref<number | null>
   mediaUsageBlobCount: Ref<number | null>
   mediaUsageSoftQuotaBytes: Ref<number | null>
   mediaUsageOverSoftQuota: Ref<boolean>
   mediaUsageState: Ref<SettingsLoadState>
   mediaUsageClearWorking: Ref<boolean>
-  restoreFileInputRef: Ref<HTMLInputElement | null>
   accountDisplayName: Ref<string>
   accountEmail: Ref<string>
   showToastError: (message: string) => void
@@ -63,12 +57,6 @@ export type UseSettingsPageDataApi = {
   handleExportLocalMemory: () => Promise<void>
   loadMemoryMediaUsage: () => Promise<void>
   handleClearPagePreviewCache: () => Promise<void>
-  handlePickRestoreBackupFile: () => void
-  handleRestoreBackupFileSelected: (event: Event) => Promise<void>
-  /** 失败后保留的文件引用；有值时可一键重试。 */
-  pendingRestoreFile: Ref<File | null>
-  restoreError: Ref<string>
-  retryRestoreBackupFile: () => Promise<void>
   handleClearLocalMemory: () => void
   handleClearLocalRecallAdaptation: () => void
   executeClearLocalMemory: () => Promise<boolean>
@@ -85,14 +73,12 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     confirmDialogAction,
     confirmDialogError,
     exportWorking,
-    restoreWorking,
     mediaUsageTotalBytes,
     mediaUsageBlobCount,
     mediaUsageSoftQuotaBytes,
     mediaUsageOverSoftQuota,
     mediaUsageState,
     mediaUsageClearWorking,
-    restoreFileInputRef,
     accountDisplayName,
     accountEmail,
     showToastError,
@@ -100,12 +86,8 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     applySignedOutUiState
   } = deps
 
-  /** 恢复失败保留 File，便于直接重试（勿逼重选）。 */
-  const pendingRestoreFile = ref<File | null>(null)
-  const restoreError = ref('')
-
   async function handleExportLocalMemory() {
-    if (exportWorking.value || dataWorking.value || restoreWorking.value) {
+    if (exportWorking.value || dataWorking.value) {
       return
     }
     exportWorking.value = true
@@ -187,112 +169,9 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     }
   }
 
-  /** 触发本地 Backup 恢复文件选择；若已有失败保留文件则直接重试。 */
-  function handlePickRestoreBackupFile(): void {
-    if (restoreWorking.value || dataWorking.value || exportWorking.value) {
-      return
-    }
-    if (pendingRestoreFile.value && restoreError.value) {
-      void retryRestoreBackupFile()
-      return
-    }
-    restoreFileInputRef.value?.click()
-  }
-
-  /** 用保留的 File 直接再跑恢复。 */
-  async function retryRestoreBackupFile(): Promise<void> {
-    const file = pendingRestoreFile.value
-    if (!file || restoreWorking.value) {
-      return
-    }
-    await runRestoreBackupFile(file)
-  }
-
-  /** 读取所选 Backup JSON 或退出保全 zip 并恢复（merge/upsert）。 */
-  async function handleRestoreBackupFileSelected(event: Event): Promise<void> {
-    const input = event.target
-    if (!(input instanceof HTMLInputElement)) {
-      return
-    }
-    const file = input.files?.[0]
-    // 清空 input 值以便同名文件可再选；File 对象另存 pendingRestoreFile
-    input.value = ''
-    if (!file || restoreWorking.value) {
-      return
-    }
-    await runRestoreBackupFile(file)
-  }
-
-  async function runRestoreBackupFile(file: File): Promise<void> {
-    pendingRestoreFile.value = file
-    restoreError.value = ''
-    restoreWorking.value = true
-    try {
-      const isZip =
-        file.name.toLowerCase().endsWith('.zip') ||
-        file.type === 'application/zip' ||
-        file.type === 'application/x-zip-compressed'
-
-      if (isZip) {
-        const bytes = new Uint8Array(await file.arrayBuffer())
-        const result = await importSignOutPreservationZip(bytes)
-        const skipped = result.skippedItems + result.skippedNotes + result.skippedAssets
-        prepareImportUnboxRitual({
-          importedCount: result.restoredItems,
-          failedCount: skipped,
-          failures: skipped > 0 ? [{ path: file.name, reason: `skipped:${skipped}` }] : [],
-          notesCount: result.restoredNotes
-        })
-        const sidecarCorrupt = result.unresolvedImageRefs.some(
-          imageRef =>
-            imageRef.reason.startsWith('manifest_') || imageRef.reason.startsWith('media_index_')
-        )
-        const imageFailures = result.unresolvedImageRefs.filter(
-          imageRef =>
-            !imageRef.reason.startsWith('manifest_') && !imageRef.reason.startsWith('media_index_')
-        )
-        if (sidecarCorrupt) {
-          // 侧车损坏：单独提示文件损坏，不报「1 张图片」
-          showToastError(t('settings_privacy_restore_sidecar_corrupt'))
-        } else if (imageFailures.length > 0) {
-          showToastError(
-            t('settings_privacy_restore_images_partial', [String(imageFailures.length)])
-          )
-        }
-        pendingRestoreFile.value = null
-        await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
-        return
-      }
-
-      const content = await file.text()
-      const response = await importLocalMemory({ content })
-      if (!response.ok) {
-        restoreError.value = tLocalMemoryImportError(response.errorCode)
-        return
-      }
-      const skipped = response.skippedItems + response.skippedNotes
-      prepareImportUnboxRitual({
-        importedCount: response.restoredItems,
-        failedCount: skipped,
-        failures: skipped > 0 ? [{ path: file.name, reason: `skipped:${skipped}` }] : [],
-        notesCount: response.restoredNotes
-      })
-      pendingRestoreFile.value = null
-      await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
-    } catch (error) {
-      if (error instanceof LocalMemoryImportError) {
-        restoreError.value = tLocalMemoryImportError(error.errorCode)
-      } else {
-        restoreError.value = t('error_local_import_failed')
-      }
-    } finally {
-      restoreWorking.value = false
-    }
-  }
-
   /** 清除本机记忆（不动 Chrome 原生书签）。 */
   function handleClearLocalMemory() {
-    if (dataWorking.value || exportWorking.value || restoreWorking.value || signingOut.value) {
+    if (dataWorking.value || exportWorking.value || signingOut.value) {
       return
     }
     confirmDialogError.value = ''
@@ -301,7 +180,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
 
   /** 仅清除本机 Recall 适应信号（Outcome 对 + TTE 环）。 */
   function handleClearLocalRecallAdaptation() {
-    if (dataWorking.value || exportWorking.value || restoreWorking.value || signingOut.value) {
+    if (dataWorking.value || exportWorking.value || signingOut.value) {
       return
     }
     confirmDialogError.value = ''
@@ -359,17 +238,10 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
     }
   }
 
-  /** 立即跑一轮增量同步（不整侧 replace）。 */
-
   return {
     handleExportLocalMemory,
     loadMemoryMediaUsage,
     handleClearPagePreviewCache,
-    handlePickRestoreBackupFile,
-    handleRestoreBackupFileSelected,
-    pendingRestoreFile,
-    restoreError,
-    retryRestoreBackupFile,
     handleClearLocalMemory,
     handleClearLocalRecallAdaptation,
     executeClearLocalMemory,

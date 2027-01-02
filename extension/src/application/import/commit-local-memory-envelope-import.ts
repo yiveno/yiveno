@@ -1,5 +1,5 @@
 /**
- * Vault 确认导入自家 Backup：merge/upsert 落库 + 写入可撤销批次。
+ * Vault 确认导入自家 Backup（含 JSON 备份与退出保全 zip）：merge/upsert 落库 + 写入可撤销批次。
  */
 import { prependImportBatchRecord } from '@/application/import/import-batch-record'
 import { computeImportItemContentHash } from '@/application/import/import-content-hash'
@@ -8,6 +8,10 @@ import {
   importLocalMemoryBackup,
   type LocalMemoryImportResult
 } from '@/application/capture/import-local-memory-service'
+import {
+  importSignOutPreservationZip,
+  type ImportSignOutPreservationZipResult
+} from '@/application/capture/import-sign-out-preservation-zip'
 import { scheduleSilentMemoryEmbeddingMaintenance } from '@/application/memory/ensure-memory-embedding-maintenance'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
@@ -17,10 +21,13 @@ import { scheduleDebouncedExcerptCloudSync } from '@/infrastructure/sync/memory-
 
 export type CommitLocalMemoryBackupMeta = {
   fileName: string
+  /** 退出保全 zip 原始字节；有值时走 zip 恢复以还原已存媒体 */
+  zipBytes?: Uint8Array | null | undefined
 }
 
 export type CommitLocalMemoryBackupDeps = {
   importBackup: (input: { content: string }) => Promise<LocalMemoryImportResult>
+  importPreservationZip?: (zipBytes: Uint8Array) => Promise<ImportSignOutPreservationZipResult>
   getOwnerId: () => Promise<string>
   getById: (id: string) => Promise<MemoryItem | null>
   prependBatchRecord: typeof prependImportBatchRecord
@@ -31,6 +38,7 @@ export type CommitLocalMemoryBackupDeps = {
 
 const defaultDeps: CommitLocalMemoryBackupDeps = {
   importBackup: importLocalMemoryBackup,
+  importPreservationZip: importSignOutPreservationZip,
   getOwnerId: getCurrentOwnerId,
   getById: id => memoryItemRepository.getById(id),
   prependBatchRecord: prependImportBatchRecord,
@@ -55,14 +63,17 @@ function contentHashForItem(item: MemoryItem): string {
 }
 
 /**
- * 确认恢复 Backup：调用 importLocalMemoryBackup，并登记批次供撤销整批。
+ * 确认恢复 Backup：JSON 走 importLocalMemoryBackup，保全 zip 走 importSignOutPreservationZip，并登记批次供撤销整批。
  */
 export async function commitLocalMemoryBackupImport(
   content: string,
   meta: CommitLocalMemoryBackupMeta,
   deps: CommitLocalMemoryBackupDeps = defaultDeps
 ): Promise<ImportReport> {
-  const result = await deps.importBackup({ content })
+  const importZip = deps.importPreservationZip ?? importSignOutPreservationZip
+  const zipResult = meta.zipBytes ? await importZip(meta.zipBytes) : null
+  const result: LocalMemoryImportResult = zipResult ?? (await deps.importBackup({ content }))
+
   const batchId = crypto.randomUUID()
   const ownerId = await deps.getOwnerId()
   const importNowIso = new Date().toISOString()
@@ -79,13 +90,33 @@ export async function commitLocalMemoryBackupImport(
   }
 
   const failures: ImportFailureEntry[] = []
-  // skippedItems 含 schema 失败与 newer-wins 跳过；仪式失败摞用 skipped 明示
-  const failedCount = result.skippedItems
+  // skippedItems 含 schema 失败与 newer-wins 跳过；保全 zip 额外计入 skippedAssets
+  const failedCount = zipResult
+    ? zipResult.skippedItems + zipResult.skippedNotes + zipResult.skippedAssets
+    : result.skippedItems
   if (failedCount > 0) {
     failures.push({
       path: meta.fileName,
       reason: `skipped:${failedCount}`
     })
+  }
+
+  let backupSidecarCorrupt: boolean | undefined
+  let backupImageFailureCount: number | undefined
+  if (zipResult) {
+    const sidecarCorrupt = zipResult.unresolvedImageRefs.some(
+      imageRef =>
+        imageRef.reason.startsWith('manifest_') || imageRef.reason.startsWith('media_index_')
+    )
+    const imageFailures = zipResult.unresolvedImageRefs.filter(
+      imageRef =>
+        !imageRef.reason.startsWith('manifest_') && !imageRef.reason.startsWith('media_index_')
+    )
+    if (sidecarCorrupt) {
+      backupSidecarCorrupt = true
+    } else if (imageFailures.length > 0) {
+      backupImageFailureCount = imageFailures.length
+    }
   }
 
   await deps.prependBatchRecord({
@@ -114,6 +145,8 @@ export async function commitLocalMemoryBackupImport(
     failedCount,
     failures,
     noteOverflowCount: 0,
-    notesMergedCount: result.restoredNotes
+    notesMergedCount: result.restoredNotes,
+    ...(backupSidecarCorrupt ? { backupSidecarCorrupt } : {}),
+    ...(backupImageFailureCount ? { backupImageFailureCount } : {})
   }
 }

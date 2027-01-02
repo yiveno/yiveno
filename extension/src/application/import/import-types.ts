@@ -29,6 +29,10 @@ export type ImportReport = {
   notesMergedCount: number
   /** 用户在导入过程中主动取消；已入库部分保留并可整批撤销 */
   cancelled?: boolean | undefined
+  /** 仅保全 zip 恢复：侧车 manifest / media-index 损坏，图片未能恢复 */
+  backupSidecarCorrupt?: boolean | undefined
+  /** 仅保全 zip 恢复：未能恢复的图片张数 */
+  backupImageFailureCount?: number | undefined
 }
 
 export type ImportUndoResult = {

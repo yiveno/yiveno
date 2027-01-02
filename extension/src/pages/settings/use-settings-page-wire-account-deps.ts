@@ -74,8 +74,6 @@ export type SettingsPageWireAccountDeps = Pick<
   | 'pushDeadLetterSampleId'
   | 'readyImageCount'
   | 'refreshLoginMigrationGate'
-  | 'restoreFileInputRef'
-  | 'restoreWorking'
   | 'revokeDeviceDialogOpen'
   | 'revokeDeviceError'
   | 'runningIncrementalSync'

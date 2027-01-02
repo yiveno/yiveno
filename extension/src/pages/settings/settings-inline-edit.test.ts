@@ -146,7 +146,6 @@ describe('设置页 A3 称呼 & A4 设备名称内联编辑四态', () => {
         accountDeviceRenameId,
         accountDeviceRenameDraft,
         accountDeviceRenameError,
-        restoreFileInputRef: refOf(null),
         dataWorking: refOf(false),
         signingOut: refOf(false),
         openingSignOut: refOf(false),

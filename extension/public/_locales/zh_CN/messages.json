@@ -2198,23 +2198,6 @@
   "settings_privacy_export_done": {
     "message": "已从本机导出"
   },
-  "settings_privacy_restore": {
-    "message": "恢复备份"
-  },
-  "settings_privacy_restore_done": {
-    "message": "已恢复 $ITEMS$ 条已存内容、$NOTES$ 条小结（跳过 $SKIPPED$ 条）",
-    "placeholders": {
-      "ITEMS": {
-        "content": "$1"
-      },
-      "NOTES": {
-        "content": "$2"
-      },
-      "SKIPPED": {
-        "content": "$3"
-      }
-    }
-  },
   "settings_privacy_delete_cloud": {
     "message": "删除云端数据"
   },
@@ -3184,7 +3167,7 @@
     "message": "没能清理页面预览。再试一次。"
   },
   "settings_privacy_export_media_note": {
-    "message": "JSON 备份不含图片文件；恢复后可在重点本中重新拉取图片。",
+    "message": "JSON 备份不含图片文件；恢复请在重点本点「导入划重点」并选择备份文件，恢复后可重新拉取图片。",
     "description": "UI string"
   },
   "detail_title": {
@@ -6194,17 +6177,6 @@
   "settings_sign_out_clear_incomplete": {
     "message": "清空未完成，你仍处于登录状态，可以重试。"
   },
-  "settings_privacy_restore_images_partial": {
-    "message": "有 $COUNT$ 张图片未能从文件恢复，其余内容已恢复。",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_privacy_restore_sidecar_corrupt": {
-    "message": "备份文件已损坏，图片未能恢复。"
-  },
   "settings_data_clear_device": {
     "message": "清空这台设备上的资料"
   },
@@ -6282,7 +6254,7 @@
     "description": "UI string"
   },
   "settings_personalization_export_v2_tip": {
-    "message": "Markdown 含你写过的原文、已确认或已失效的了解及来源日期。JSON 含更完整的历史（含你否定过的记录），用数据管理里的备份恢复时，不会把你已去掉的再带回来。勾选浏览习惯时只导出域名汇总。",
+    "message": "Markdown 含你写过的原文、已确认或已失效的了解及来源日期。JSON 含更完整的历史（含你否定过的记录），通过导入划重点恢复备份时，不会把你已去掉的再带回来。勾选浏览习惯时只导出域名汇总。",
     "description": "UI string"
   },
   "detail_note_created_at_title": {
@@ -6442,17 +6414,11 @@
   "import_backup_error_invalid": {
     "message": "这像是 Yiveno 备份，但文件已损坏或无法读取。"
   },
-  "import_backup_error_settings_hint": {
-    "message": "可去设置 · 数据管理恢复，或另选文件。"
-  },
   "import_backup_error_too_large": {
-    "message": "这份备份超过恢复上限（与设置页恢复一致）。"
+    "message": "这份备份超过恢复上限。"
   },
   "import_backup_error_unsupported_version": {
     "message": "这份备份的格式版本当前版本不支持。"
-  },
-  "import_backup_open_settings_restore": {
-    "message": "打开设置恢复"
   },
   "import_unbox_notes_count": {
     "message": "已恢复 $COUNT$ 条小结",
@@ -6559,7 +6525,7 @@
     "message": "非文本文件"
   },
   "import_format_local_memory_backup": {
-    "message": "Yiveno 备份"
+    "message": "Yiveno 完整备份"
   },
   "import_format_plain_text": {
     "message": "纯文本"
@@ -6728,5 +6694,26 @@
   },
   "ui_scroll_to_bottom_progress_indeterminate": {
     "message": "正在接续剩余内容…"
+  },
+  "import_preview_full_backup_badge": {
+    "message": "完整备份",
+    "description": "Badge in import preview when the selected file is a Yiveno full backup"
+  },
+  "import_preview_full_backup_notice": {
+    "message": "确认后将按完整备份还原重点、批注、偏好与已存媒体，已有项保留较新版本。",
+    "description": "Notice in import preview explaining full backup restore semantics"
+  },
+  "import_backup_restore_sidecar_corrupt": {
+    "message": "备份文件已损坏，图片未能恢复。",
+    "description": "Shown when a preservation zip sidecar is damaged during backup restore in import"
+  },
+  "import_backup_restore_images_partial": {
+    "message": "有 $COUNT$ 张图片未能从文件恢复，其余内容已恢复。",
+    "description": "Shown when some images could not be restored from a preservation zip in import",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

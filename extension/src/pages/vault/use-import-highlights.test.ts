@@ -180,6 +180,7 @@ describe('useImportHighlights', () => {
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('backup.json')])
     expect(flow.phase.value).toBe('preview')
+    expect(flow.isBackupImport.value).toBe(true)
     expect(flow.canConfirm.value).toBe(true)
     expect(deps.previewBackup).toHaveBeenCalledWith(content)
     expect(deps.preview).not.toHaveBeenCalled()
@@ -187,10 +188,55 @@ describe('useImportHighlights', () => {
 
     await flow.confirmImport()
     expect(flow.phase.value).toBe('done')
-    expect(deps.commitBackup).toHaveBeenCalledOnce()
+    expect(deps.commitBackup).toHaveBeenCalledWith(content, {
+      fileName: 'backup.json',
+      zipBytes: null
+    })
     expect(deps.commit).not.toHaveBeenCalled()
     expect(flow.importReport.value?.importedCount).toBe(2)
     expect(flow.importReport.value?.failedCount).toBe(1)
+  })
+
+  it('退出保全 zip 备份：透传 backupZipBytes 给 commitBackup 还原媒体', async () => {
+    const content = '{"ownerId":"x","items":[]}'
+    const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04])
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'local_memory_backup' as const,
+        detectedFormat: 'local_memory_backup',
+        candidates: [],
+        skipped: [],
+        backupContent: content,
+        backupZipBytes: zipBytes
+      })),
+      previewBackup: vi.fn(async () => ({
+        newCount: 1,
+        duplicateCount: 0,
+        withinBatchDuplicateCount: 0,
+        unrecognizedCount: 0,
+        sampleNewEntries: [{ text: 'zip item', originPath: 'backup#1' }]
+      })),
+      commitBackup: vi.fn(async () => ({
+        batchId: 'zip-backup-batch',
+        importedCount: 1,
+        duplicateCount: 0,
+        failedCount: 0,
+        failures: [],
+        noteOverflowCount: 0,
+        notesMergedCount: 0
+      })),
+      readFileBytes: vi.fn(async () => zipBytes)
+    })
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('yiveno-signout.zip')])
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.isBackupImport.value).toBe(true)
+    await flow.confirmImport()
+    expect(flow.phase.value).toBe('done')
+    expect(deps.commitBackup).toHaveBeenCalledWith(content, {
+      fileName: 'yiveno-signout.zip',
+      zipBytes
+    })
   })
 
   it('同包二次导入：全已有 → 停封箱、不演拆箱、不落库', async () => {

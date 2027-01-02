@@ -8,7 +8,6 @@ import { computed, ref, watch } from 'vue'
 import type { MessageKey } from '@/core/i18n/message-keys'
 import type { ImportSkipReason } from '@/core/import/import-candidate'
 import { openChromeBookmarkManager } from '@/infrastructure/browser/open-chrome-bookmark-manager'
-import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { t } from '@/infrastructure/i18n/t'
 import {
   aggregateSkippedByReason,
@@ -54,6 +53,7 @@ const {
   bookmarkHtmlCount,
   canConfirm,
   busyLocked,
+  isBackupImport,
   detectedFormatLabel,
   resetToIdle,
   retryLastIngest,
@@ -207,11 +207,6 @@ async function openBookmarkManager(): Promise<void> {
   await openChromeBookmarkManager()
 }
 
-async function openSettingsRestore(): Promise<void> {
-  await focusOrOpenSettingsTab({ section: 'data_management' })
-  emit('close')
-}
-
 const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   regionAria: t('import_unbox_region_aria'),
   stageAria: t('import_unbox_stage_aria'),
@@ -311,6 +306,24 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
             {{ t('import_done_cancelled', [String(importReport.importedCount)]) }}
           </p>
           <p
+            v-else-if="importReport?.backupSidecarCorrupt"
+            class="import-highlights-result-note import-highlights-error"
+            role="alert"
+          >
+            {{ t('import_backup_restore_sidecar_corrupt') }}
+          </p>
+          <p
+            v-else-if="importReport && (importReport.backupImageFailureCount ?? 0) > 0"
+            class="import-highlights-result-note import-highlights-error"
+            role="alert"
+          >
+            {{
+              t('import_backup_restore_images_partial', [
+                String(importReport.backupImageFailureCount)
+              ])
+            }}
+          </p>
+          <p
             v-else-if="importReport && importReport.noteOverflowCount > 0"
             class="import-highlights-result-note ui-muted-meta"
           >
@@ -393,6 +406,21 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
               {{ t('import_preview_format', [detectedFormatLabel]) }}
             </span>
           </div>
+          <div
+            v-if="isBackupImport"
+            class="import-highlights-backup-notice"
+            data-testid="import-preview-full-backup-notice"
+          >
+            <span
+              class="import-highlights-backup-badge"
+              data-testid="import-preview-full-backup-badge"
+            >
+              {{ t('import_preview_full_backup_badge') }}
+            </span>
+            <span class="import-highlights-backup-notice__copy">
+              {{ t('import_preview_full_backup_notice') }}
+            </span>
+          </div>
           <ul
             v-if="
               previewSummary.newCount > 0 ||
@@ -470,15 +498,12 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
 
       <template v-else-if="phase === 'backup_error'">
         <p class="import-highlights-error">{{ t(errorMessageKey) }}</p>
-        <p class="import-highlights-lead ui-muted-meta">
-          {{ t('import_backup_error_settings_hint') }}
-        </p>
         <AppButtonGroup>
-          <AppButton type="button" @click="() => void openSettingsRestore()">
-            {{ t('import_backup_open_settings_restore') }}
-          </AppButton>
           <AppButton type="button" variant="outlined" @click="retryLastIngest">
             {{ t('import_error_retry') }}
+          </AppButton>
+          <AppButton type="button" variant="outlined" @click="resetToIdle">
+            {{ t('import_pick_files') }}
           </AppButton>
         </AppButtonGroup>
       </template>
@@ -595,6 +620,29 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-card);
+}
+
+.import-highlights-backup-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  font-size: var(--text-caption);
+  color: var(--on-surface);
+}
+
+.import-highlights-backup-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.import-highlights-backup-notice__copy {
+  color: var(--on-surface-muted);
 }
 
 .import-highlights-preview-stats {
