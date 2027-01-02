@@ -196,50 +196,6 @@ export async function handleSyncMergeLocalAndRemote(
 }
 
 /**
- * 为增量同步装载本机参与 LWW / push 的条目。
- * - 无 lastPushedAt：全表（含软删）
- * - 有水位：by_owner_updated 增量 + 远程 id 点查补齐（保证结果集与全量 merge 等价）
- */
-export async function loadLocalItemsForIncrementalSync(input: {
-  accountId: string
-  lastPushedAt: string | undefined
-  remoteItems: readonly MemoryItem[]
-}): Promise<MemoryItem[]> {
-  const localById = new Map<string, MemoryItem>()
-
-  if (!input.lastPushedAt) {
-    const all = await memoryItemRepository.listAllByOwnerId(input.accountId, {
-      includeDeleted: true
-    })
-    for (const item of all) {
-      localById.set(item.id, item)
-    }
-  } else {
-    const incremental = await memoryItemRepository.listByOwnerUpdatedAfter(
-      input.accountId,
-      input.lastPushedAt,
-      { includeDeleted: true }
-    )
-    for (const item of incremental) {
-      localById.set(item.id, item)
-    }
-    for (const remote of input.remoteItems) {
-      if (localById.has(remote.id)) {
-        continue
-      }
-      const existing = await memoryItemRepository.getById(remote.id, input.accountId, {
-        includeDeleted: true
-      })
-      if (existing) {
-        localById.set(existing.id, existing)
-      }
-    }
-  }
-
-  return [...localById.values()]
-}
-
-/**
  * pull 单页落盘前按 remote id 点查本机命中行（内存严格有界于单页 remote 条数，禁全表读）。
  */
 export async function loadLocalItemsByIdsForPullPage(input: {
