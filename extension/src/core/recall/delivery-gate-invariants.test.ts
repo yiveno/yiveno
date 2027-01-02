@@ -4222,3 +4222,191 @@ describe('纠错二十 · content 子门失败 fallthrough → bridge / 长正�
     }
   })
 })
+
+describe('1-102-4 · B03 媒体类型表面不降格内容词 + firm 媒体交付硬门前置', () => {
+  const testUrl = (host: string, path: string) => ['https:', '', host, path].join('/')
+  const lyriaTool = bookmark({
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2401',
+    title: 'Lyria 歌曲产生器 — 音乐工具',
+    url: testUrl('gemini.example.com', 'music'),
+    tags: ['page'],
+    summary: 'AI audio generation studio tool, not a song track'
+  })
+  const lyricsWriting = excerpt({
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2402',
+    title: '歌词创作笔记',
+    text: '讨论如何写歌词与编曲结构，music writing tips。',
+    tags: ['writing']
+  })
+  const qqSong = bookmark({
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2403',
+    title: '温柔 - 五月天',
+    url: testUrl('y.qq.com', 'n/ryqq/songDetail/001024'),
+    tags: ['song'],
+    summary: '听歌曲目：温柔，五月天'
+  })
+  const spotifySong = bookmark({
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2404',
+    title: 'Bohemian Rhapsody - Queen',
+    url: testUrl('open.spotify.com', 'track/4u7EnebtmKWzUH433cf5Qv'),
+    tags: ['song'],
+    summary: '听歌曲目：Bohemian Rhapsody，Queen'
+  })
+  const vault = [lyriaTool, lyricsWriting, qqSong, spotifySong]
+
+  it('B03 端到端（LLM grounding 形态）：music I listened to → 保留 firm song、剥离 music 与同类型 bridge，真歌出卡且 Lyria 零出现', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      'music I listened to',
+      {
+        intent: 'recall',
+        objectTypes: null,
+        contentTerms: ['music'],
+        bridgeTerms: ['歌曲', '音乐', '歌单'],
+        timeLabel: null
+      },
+      NOW_MS
+    )
+    expect(parsed.objectTypes).toContain('song')
+    expect(parsed.typeAnchor).toBe('song')
+    expect(parsed.contentTerms).not.toContain('music')
+    expect(parsed.contentTerms).toEqual([])
+    expect(parsed.bridgeTerms ?? []).not.toEqual(expect.arrayContaining(['歌曲', '音乐']))
+
+    const result = recallByKeywordWithParsedClue(vault, 'music I listened to', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    const ids = rankedIds(result)
+    expect(result.outcome).toBe('top_pick')
+    expect(ids).toEqual(expect.arrayContaining([qqSong.id, spotifySong.id]))
+    expect(ids).not.toContain(lyriaTool.id)
+    expect(ids).not.toContain(lyricsWriting.id)
+  })
+
+  it('B03 规则路径同口径：parseRecallClue("music I listened to") → firm song 且无残余内容词', () => {
+    const parsed = parseRecallClue('music I listened to', { nowMs: NOW_MS })
+    expect(parsed.objectTypes).toContain('song')
+    expect(parsed.typeAnchor).toBe('song')
+    expect(parsed.contentTerms).toEqual([])
+
+    const result = recallByKeywordWithParsedClue(vault, 'music I listened to', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    const ids = rankedIds(result)
+    expect(ids).toEqual(expect.arrayContaining([qqSong.id, spotifySong.id]))
+    expect(ids).not.toContain(lyriaTool.id)
+  })
+
+  it('交付硬门前置：firm objectTypes=[song]（即使无 typeAnchor）在 keyword/bridge/语义出口均拦截无实证 Lyria', () => {
+    // 模拟上游仅传 objectTypes=['song'] 且无 typeAnchor，Lyria 靠 URL music + 标题歌曲/音乐 + 高语义试图过门
+    const directRes = buildRecallResult(
+      'music I listened to',
+      [
+        {
+          item: lyriaTool,
+          score: RECALL_TOP_PICK_MIN_SCORE + 20,
+          matchedFields: ['title', 'url']
+        },
+        {
+          item: qqSong,
+          score: RECALL_TOP_PICK_MIN_SCORE + 6,
+          matchedFields: ['tags']
+        }
+      ],
+      {
+        objectTypes: ['song'],
+        contentTerms: ['music'],
+        bridgeTerms: ['歌曲', '音乐'],
+        matchesObjectType: memoryItemMatchesObjectType,
+        matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate,
+        allowPureSemanticDelivery: true,
+        semanticSimilarityById: new Map([
+          [lyriaTool.id, 0.85],
+          [qqSong.id, 0.65]
+        ]),
+        pureSemanticMinCosine: HYBRID_PURE_SEMANTIC_DELIVERY_MIN_COSINE
+      }
+    )
+    expect(rankedIds(directRes)).not.toContain(lyriaTool.id)
+
+    // recallByKeywordWithParsedClue 直接接收 LLM 形态 parsed（带 firm objectTypes=['song']，无 typeAnchor）
+    const llmLikeParsed = {
+      raw: 'music I listened to',
+      objectTypes: ['song'] as const,
+      contentTerms: ['music'],
+      bridgeTerms: ['歌曲', '音乐'],
+      confidence: 'medium' as const
+    }
+    const kwRes = recallByKeywordWithParsedClue(vault, 'music I listened to', {
+      nowMs: NOW_MS,
+      parsed: { ...llmLikeParsed, objectTypes: [...llmLikeParsed.objectTypes] }
+    })
+    expect(rankedIds(kwRes)).not.toContain(lyriaTool.id)
+    expect(rankedIds(kwRes)).not.toContain(lyricsWriting.id)
+  })
+
+  it('回归锁：中文「前几天听过的歌」「我存的歌」正常出真歌且 Lyria 零出现', () => {
+    for (const clue of ['前几天听过的歌', '我存的歌'] as const) {
+      const parsed = mapLlmProposalToParsedClue(
+        clue,
+        {
+          intent: 'recall',
+          objectTypes: ['song'],
+          contentTerms: [],
+          timeLabel: clue === '前几天听过的歌' ? 'recent' : null
+        },
+        NOW_MS
+      )
+      expect(parsed.objectTypes).toContain('song')
+      const res = recallByKeywordWithParsedClue(vault, clue, { nowMs: NOW_MS, parsed })
+      const ids = rankedIds(res)
+      expect(ids).toEqual(expect.arrayContaining([qqSong.id, spotifySong.id]))
+      expect(ids).not.toContain(lyriaTool.id)
+      expect(ids).not.toContain(lyricsWriting.id)
+    }
+  })
+
+  it('回归锁：hedged「好像是首歌」维持软门，不回退为硬筛', () => {
+    const noteItem = excerpt({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2405',
+      title: '夜雨随记',
+      text: '窗外下雨听见一段旋律，记下夜雨随记。'
+    })
+    const clue = '好像是首歌，讲夜雨随记'
+    const parsed = parseRecallClue(clue, { nowMs: NOW_MS })
+    expect(parsed.hedgedObjectTypes).toContain('song')
+    const res = recallByKeywordWithParsedClue([noteItem, qqSong], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(rankedIds(res)).toContain(noteItem.id)
+  })
+
+  it('回归锁：exclude song 零泄漏（不误进正向 objectTypes 且交付零 song）', () => {
+    const article = bookmark({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2406',
+      title: '五月天演唱会回顾文章',
+      url: testUrl('example.com', 'mayday-essay'),
+      tags: ['article']
+    })
+    const clue = '五月天，不要歌曲'
+    const parsed = mapLlmProposalToParsedClue(
+      clue,
+      {
+        intent: 'recall',
+        objectTypes: ['song'],
+        contentTerms: ['五月天', '歌曲']
+      },
+      NOW_MS
+    )
+    expect(parsed.excludeObjectTypes).toContain('song')
+    expect(parsed.objectTypes ?? []).not.toContain('song')
+    const res = recallByKeywordWithParsedClue([article, qqSong, lyriaTool], clue, {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(rankedIds(res)).toContain(article.id)
+    expect(rankedIds(res)).not.toContain(qqSong.id)
+  })
+})
