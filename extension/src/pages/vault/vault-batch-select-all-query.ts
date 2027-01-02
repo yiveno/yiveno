@@ -1,7 +1,7 @@
 /**
- * Vault 编辑态全选：按当前筛选（tab / 搜索）解析全部可匹配摘录 ID。
- * 不依赖虚拟列表已加载分页；浏览态走 LIST_SELECTABLE_EXCERPT_IDS 游标分页，
- * 搜索态走 SEARCH_VAULT_ITEMS 分页，均不拉全量正文。
+ * Vault 匹配摘录 ID 查询辅助（压测 / 内部扫描复用）。
+ * UI 全选已改 mode+排除集（见 vault-batch-selection-state），不再经本模块物化全集。
+ * 浏览态 LIST_SELECTABLE_EXCERPT_IDS 游标分页、搜索态 SEARCH_VAULT_ITEMS 分页仍可供 SW 执行侧使用。
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'

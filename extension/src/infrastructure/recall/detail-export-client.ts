@@ -1,4 +1,5 @@
 import type {
+  ExportDetailExportMessage,
   ExportDetailExportSuccessResponse,
   MemoryErrorCode
 } from '@/core/messaging/memory-messages'
@@ -21,7 +22,9 @@ function isExportDetailExportSuccess(
   )
 }
 
-async function fetchDetailExport(ids: string[]): Promise<
+export type DetailExportRequest = ExportDetailExportMessage['payload']
+
+async function fetchDetailExport(request: DetailExportRequest): Promise<
   | {
       ok: true
       pack: ExportDetailExportSuccessResponse['pack']
@@ -31,10 +34,11 @@ async function fetchDetailExport(ids: string[]): Promise<
       downloadFileName: string
       imageCount: number
       missingImageCount: number
+      itemCount: number
     }
   | { ok: false; errorCode: MemoryErrorCode }
 > {
-  const response = await exportDetailExport({ ids })
+  const response = await exportDetailExport(request)
   if (!isExportDetailExportSuccess(response)) {
     return {
       ok: false,
@@ -49,7 +53,8 @@ async function fetchDetailExport(ids: string[]): Promise<
     ...(response.zipBase64 ? { zipBase64: response.zipBase64 } : {}),
     downloadFileName: response.downloadFileName,
     imageCount: response.imageCount,
-    missingImageCount: response.missingImageCount
+    missingImageCount: response.missingImageCount,
+    itemCount: response.pack.items.length
   }
 }
 
@@ -76,15 +81,16 @@ export type PreparedDetailExport = DetailExportClientOk & {
 
 /** 经 Background 构建文件 Blob，不触发浏览器下载（Vault 确认中间态）。 */
 export async function prepareDetailExport(
-  ids: string[],
+  request: DetailExportRequest | string[],
   format: 'json' | 'markdown'
 ): Promise<PreparedDetailExport | { ok: false; errorCode: MemoryErrorCode }> {
-  const fetched = await fetchDetailExport(ids)
+  const payload: DetailExportRequest = Array.isArray(request) ? { ids: request } : request
+  const fetched = await fetchDetailExport(payload)
   if (!fetched.ok) {
     return fetched
   }
   const exportedAt = new Date().toISOString()
-  const itemCount = ids.length
+  const itemCount = fetched.itemCount
   if (format === 'json') {
     const date = fetched.downloadFileName.replace(/\.(zip|md)$/i, '.json')
     const content = JSON.stringify(fetched.pack)
@@ -145,10 +151,11 @@ export async function prepareDetailExport(
 
 /** 经 Background 构建并写入剪贴板（含图时用明示文案，不假装完整）。 */
 export async function copyDetailExportToClipboard(
-  ids: string[],
+  request: DetailExportRequest | string[],
   format: 'json' | 'markdown'
 ): Promise<DetailExportClientOk | { ok: false; errorCode: MemoryErrorCode }> {
-  const fetched = await fetchDetailExport(ids)
+  const payload: DetailExportRequest = Array.isArray(request) ? { ids: request } : request
+  const fetched = await fetchDetailExport(payload)
   if (!fetched.ok) {
     return fetched
   }
@@ -162,7 +169,7 @@ export async function copyDetailExportToClipboard(
     imageCount: fetched.imageCount,
     missingImageCount: fetched.missingImageCount,
     usedZip: false,
-    itemCount: ids.length,
+    itemCount: fetched.itemCount,
     byteLength: 0,
     checksumShort: '',
     exportedAt: new Date().toISOString()

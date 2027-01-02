@@ -13,6 +13,12 @@ import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repos
 import { appendNoteEntry } from '@/application/memory/note-timeline-service'
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import {
+  assertVaultBatchSnapshotRevision,
+  countVaultBatchMatchingSelection,
+  listNextVaultBatchSelectionIdChunk,
+  resolveAllVaultBatchSelectionIds
+} from '@/application/vault/vault-batch-selection-scan'
+import {
   listSelectableExcerptIds,
   listVaultUnionPage
 } from '@/application/vault/vault-union-page-service'
@@ -34,8 +40,10 @@ import {
   parseCaptureRegionPreviewPayload,
   parseCaptureManualTextExcerptPayload,
   parseCaptureTextExcerptPayload,
+  parseCountVaultBatchSelectionPayload,
   parseDeleteMemoryItemPayload,
   parseDeleteMemoryItemsBatchPayload,
+  parseDeleteVaultBatchSelectionChunkPayload,
   parseGetMemoryItemPayload,
   parseGetPagePreviewPayload,
   parseGetRegionPreviewPayload,
@@ -663,6 +671,103 @@ export async function handleDeleteMemoryItemsBatch(
   }
 }
 
+/** all-matching：按筛选描述符 + 排除集 + 水位计数（构成仅摘录）。 */
+export async function handleCountVaultBatchSelection(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '批量选中计数')
+  try {
+    const input = parseCountVaultBatchSelectionPayload(payload)
+    const revisionCheck = await assertVaultBatchSnapshotRevision(input.snapshot)
+    if (!revisionCheck.ok) {
+      flowOk('Memory', '批量选中计数', startedAt, { ok: false, reason: revisionCheck.reason })
+      return toErrorResponse('MEMORY_OPERATION_FAILED', new Error(revisionCheck.reason))
+    }
+    const count = await countVaultBatchMatchingSelection(input)
+    flowOk('Memory', '批量选中计数', startedAt, { count })
+    return { ok: true, count, excerpts: count, bookmarks: 0 }
+  } catch (error) {
+    flowFail('Memory', '批量选中计数', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** all-matching：扫一页匹配 id 并 softDeleteMany，回真实进度游标。 */
+export async function handleDeleteVaultBatchSelectionChunk(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '批量选中分块删除')
+  try {
+    const input = parseDeleteVaultBatchSelectionChunkPayload(payload)
+    const revisionCheck = await assertVaultBatchSnapshotRevision(input.selection.snapshot)
+    if (!revisionCheck.ok) {
+      flowOk('Memory', '批量选中分块删除', startedAt, { ok: false, reason: revisionCheck.reason })
+      return toErrorResponse('MEMORY_OPERATION_FAILED', new Error(revisionCheck.reason))
+    }
+
+    const page = await listNextVaultBatchSelectionIdChunk({
+      selection: input.selection,
+      browseCursor: input.browseCursor ?? null,
+      searchOffset: input.searchOffset ?? 0,
+      ...optionalProp('limit', input.limit)
+    })
+
+    if (page.ids.length === 0) {
+      flowOk('Memory', '批量选中分块删除', startedAt, {
+        scanned: 0,
+        hasMore: page.hasMore
+      })
+      return {
+        ok: true,
+        deletedIds: [],
+        notFoundIds: [],
+        failedIds: [],
+        browseCursor: page.browseCursor,
+        searchOffset: page.searchOffset,
+        hasMore: page.hasMore,
+        scannedCount: 0
+      }
+    }
+
+    const result = await memoryItemService.softDeleteMany(page.ids, {
+      ...optionalProp('totalCountHint', input.totalCountHint),
+      writeBookmarkTombstones: true,
+      deleteRegionPreviews: true
+    })
+
+    if (result.newlyDeletedCount > 0) {
+      invalidateBookmarkSyncAlignmentCache()
+      invalidateBookmarkVaultTreeOnChromeChange()
+      if (input.suppressVaultRevisionBump !== true) {
+        void bumpMemoryVaultRevision().catch(error => {
+          logger.warn('Memory', '库修订信号更新失败', error)
+        })
+      }
+    }
+
+    flowOk('Memory', '批量选中分块删除', startedAt, {
+      scanned: page.ids.length,
+      deleted: result.deletedIds.length,
+      notFound: result.notFoundIds.length,
+      failed: result.failedIds.length,
+      hasMore: page.hasMore
+    })
+    return {
+      ok: true,
+      deletedIds: result.deletedIds,
+      notFoundIds: result.notFoundIds,
+      failedIds: result.failedIds,
+      browseCursor: page.browseCursor,
+      searchOffset: page.searchOffset,
+      hasMore: page.hasMore,
+      scannedCount: page.ids.length
+    }
+  } catch (error) {
+    flowFail('Memory', '批量选中分块删除', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
 /** 批删收尾：统一 bump 一次 vaultRevision。 */
 export async function handleBumpMemoryVaultRevision(): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '库修订信号')
@@ -1053,14 +1158,30 @@ export async function handleRecordRecallSettle(
   }
 }
 
-/** 多选导出 detail export（§5.10.4；≥1 条）。 */
+/** 多选导出 detail export（§5.10.4；≥1 条；支持 ids 或 all-matching selection）。 */
 export async function handleExportDetailExport(
   payload: unknown
 ): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '导出 detail export')
   try {
     const input = parseExportDetailExportPayload(payload)
-    const result = await exportDetailExport(input.ids)
+    let ids = input.ids ?? []
+    if (ids.length === 0 && input.selection) {
+      const revisionCheck = await assertVaultBatchSnapshotRevision(input.selection.snapshot)
+      if (!revisionCheck.ok) {
+        flowOk('Memory', '导出 detail export', startedAt, {
+          ok: false,
+          reason: revisionCheck.reason
+        })
+        return toErrorResponse('DETAIL_EXPORT_OPERATION_FAILED', new Error(revisionCheck.reason))
+      }
+      const resolved = await resolveAllVaultBatchSelectionIds(input.selection)
+      ids = resolved.ids
+    }
+    if (ids.length < 1) {
+      return toErrorResponse('DETAIL_EXPORT_OPERATION_FAILED', new Error('empty_selection'))
+    }
+    const result = await exportDetailExport(ids)
     flowOk('Memory', '导出 detail export', startedAt, {
       itemCount: result.pack.items.length,
       imageCount: result.imageCount,

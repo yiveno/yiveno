@@ -60,6 +60,10 @@ import type {
   DeleteMemoryItemMessage,
   DeleteMemoryItemsBatchMessage,
   DeleteMemoryItemsBatchSuccessResponse,
+  CountVaultBatchSelectionMessage,
+  CountVaultBatchSelectionSuccessResponse,
+  DeleteVaultBatchSelectionChunkMessage,
+  DeleteVaultBatchSelectionChunkSuccessResponse,
   BumpMemoryVaultRevisionSuccessResponse,
   UpdateMemoryTitleMessage,
   CompleteManualExcerptTitleMessage,
@@ -439,6 +443,24 @@ export async function deleteMemoryItemsBatch(
 ): Promise<DeleteMemoryItemsBatchSuccessResponse | MemoryItemErrorResponse> {
   return callBackground('DELETE_MEMORY_ITEMS_BATCH', payload) as Promise<
     DeleteMemoryItemsBatchSuccessResponse | MemoryItemErrorResponse
+  >
+}
+
+/** 金库 all-matching 选中计数（描述符 + 排除集 + 水位）。 */
+export async function countVaultBatchSelection(
+  payload: CountVaultBatchSelectionMessage['payload']
+): Promise<CountVaultBatchSelectionSuccessResponse | MemoryItemErrorResponse> {
+  return callBackground('COUNT_VAULT_BATCH_SELECTION', payload) as Promise<
+    CountVaultBatchSelectionSuccessResponse | MemoryItemErrorResponse
+  >
+}
+
+/** 金库 all-matching 分块删除（SW 按筛选扫 IDB + softDeleteMany）。 */
+export async function deleteVaultBatchSelectionChunk(
+  payload: DeleteVaultBatchSelectionChunkMessage['payload']
+): Promise<DeleteVaultBatchSelectionChunkSuccessResponse | MemoryItemErrorResponse> {
+  return callBackground('DELETE_VAULT_BATCH_SELECTION_CHUNK', payload) as Promise<
+    DeleteVaultBatchSelectionChunkSuccessResponse | MemoryItemErrorResponse
   >
 }
 

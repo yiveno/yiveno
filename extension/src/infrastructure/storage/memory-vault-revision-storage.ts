@@ -45,6 +45,11 @@ async function readMemoryVaultRevision(): Promise<number> {
   return parseRevision(result[MEMORY_VAULT_REVISION_LOCAL_KEY])
 }
 
+/** 读取当前库修订号（全选快照水位 / 执行端校验）。 */
+export async function getMemoryVaultRevision(): Promise<number> {
+  return readMemoryVaultRevision()
+}
+
 /** 划存 / 删除 / 清库等改变「库是否为空」后 +1，供可见壳重探。 */
 export async function bumpMemoryVaultRevision(): Promise<number> {
   const next = (await readMemoryVaultRevision()) + 1

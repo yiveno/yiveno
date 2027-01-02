@@ -53,7 +53,13 @@ const props = withDefaults(
   defineProps<{
     rows: readonly ExcerptVaultListRow[]
     detailExportMode: boolean
-    selectedDetailExportIds: Set<string>
+    /** Set 或带 isRowSelected 的选中查找（all-matching 需按行水位判定）。 */
+    selectedDetailExportIds:
+      | Set<string>
+      | {
+          has: (id: string) => boolean
+          isRowSelected?: (row: { id: string; savedAt?: string }) => boolean
+        }
     /**
      * 多选变更 revision（父级仍递增下发；本列表 v-memo 只跟本行选中布尔，
      * 避免全局 revision 逼全部可见行重绘触发高度缓存反馈环）。
@@ -411,8 +417,15 @@ function handleOpenExcerptSource(row: ExcerptVaultListRow): void {
   window.open(row.sourceUrl, '_blank', 'noopener,noreferrer')
 }
 
-function isDetailExportSelected(id: string): boolean {
-  return props.selectedDetailExportIds.has(id)
+function isDetailExportSelected(row: { id: string; savedAt?: string }): boolean {
+  const sel = props.selectedDetailExportIds
+  if ('isRowSelected' in sel && typeof sel.isRowSelected === 'function') {
+    return sel.isRowSelected({
+      id: row.id,
+      ...(row.savedAt ? { savedAt: row.savedAt } : {})
+    })
+  }
+  return sel.has(row.id)
 }
 
 /** 平铺书签标题链：入库项记 openCount；chromeOnly 只开链不记账。 */
@@ -479,7 +492,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     props.announceItemType,
     props.detailExportMode,
     // 只跟本行选中布尔：全局 revision 会逼全部可见行重绘 → RO 改缓存 → 滚动爆闪
-    isDetailExportSelected(row.id),
+    isDetailExportSelected(row),
     highlightTermsMemoKey.value
   ]
 }
@@ -578,7 +591,7 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
                 detailExportMode &&
                 isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
               "
-              :detail-export-selected="isDetailExportSelected(row.id)"
+              :detail-export-selected="isDetailExportSelected(row)"
               :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"
               :fill-height="row.kind === 'bookmark'"
               @activate="emit('activate', $event, row)"
@@ -621,7 +634,7 @@ function sourceOriginIconLabel(row: ExcerptVaultListRow): string | undefined {
                     detailExportMode &&
                     isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
                   "
-                  :detail-export-selected="isDetailExportSelected(row.id)"
+                  :detail-export-selected="isDetailExportSelected(row)"
                   :title-link-aria-label="
                     row.kind === 'bookmark' ? bookmarkTitleLinkAriaLabel(row) : undefined
                   "

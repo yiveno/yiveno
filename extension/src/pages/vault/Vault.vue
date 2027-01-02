@@ -81,15 +81,16 @@ import { t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
   bumpMemoryVaultRevisionSignal,
+  countVaultBatchSelection as countVaultBatchSelectionRemote,
   deleteMemoryItem,
   deleteMemoryItemsBatch,
+  deleteVaultBatchSelectionChunk,
   ensureChromeBookmarksImportedMessage,
   fetchBookmarkVaultTree,
   fetchChromeBookmarkImportStatus,
   fetchUserSettings,
   listAutoExtractIndex,
   listMemoryItems,
-  listSelectableExcerptIds,
   listVaultUnionPage,
   recordMemoryOpen,
   searchVaultItems,
@@ -169,15 +170,15 @@ import {
   copyDetailExportToClipboard,
   prepareDetailExport
 } from '@/infrastructure/recall/detail-export-client'
-import { toggleDetailExportSelection as toggleDetailExportSelectionSet } from '@/infrastructure/recall/detail-export-selection'
-import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
+import {
+  MEMORY_VAULT_REVISION_LOCAL_KEY,
+  getMemoryVaultRevision
+} from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   consumeDetailDeleteSuccessNotice,
   DETAIL_DELETE_SUCCESS_NOTICE_KEY
 } from '@/infrastructure/storage/detail-delete-notice-storage'
 import {
-  applyVaultBatchSelectAllOrClear,
-  areAllMatchingVaultItemsSelected,
   countVaultBatchSelectionByKind,
   isVaultBatchActionEnabled,
   isVaultBatchSelectableItem,
@@ -188,11 +189,20 @@ import {
   type VaultBatchItemKind
 } from '@/pages/vault/vault-batch-selection'
 import {
-  fetchVaultBatchMatchingSelectableIds,
-  fetchVaultBatchSelectableExcerptIdsByCursor,
-  resolveVaultBatchMatchingSelectableIdsFromCache,
-  shouldDisableVaultBatchSelectAll
-} from '@/pages/vault/vault-batch-select-all-query'
+  applyVaultBatchSelectAllOrClearMode,
+  countVaultBatchSelection,
+  createEmptyVaultBatchSelection,
+  createVaultBatchFilterDescriptor,
+  isVaultBatchAllMatchingSelected,
+  isVaultBatchRowSelected,
+  removeIdsFromVaultBatchSelection,
+  serializeVaultBatchAllMatchingSelection,
+  shouldWarnVaultBatchCopyLimit,
+  toggleVaultBatchSelectionId,
+  VAULT_BATCH_COPY_MAX_ITEMS,
+  type VaultBatchSelectionState
+} from '@/pages/vault/vault-batch-selection-state'
+import { shouldDisableVaultBatchSelectAll } from '@/pages/vault/vault-batch-select-all-query'
 import {
   formatVaultBatchCountBadge,
   resolveVaultHeaderCountMode,
@@ -325,7 +335,8 @@ const shreddingDelete = ref(false)
 const shredFailedIds = shallowRef<Set<string>>(new Set())
 let shredAbort: AbortController | null = null
 
-const selectedDetailExportIds = shallowRef<Set<string>>(new Set())
+/** 批量选中：explicit ID 集 / all-matching（描述符+排除集+水位）。 */
+const batchSelection = shallowRef<VaultBatchSelectionState>(createEmptyVaultBatchSelection())
 /** 操作模式多选 revision：配合子列表 v-memo，避免整表重绘。 */
 const detailExportSelectionRevision = ref(0)
 const bookmarkExportableIds = shallowRef<string[]>([])
@@ -363,13 +374,10 @@ const batchDeleteProgressFailLabel = computed(() =>
     : ''
 )
 const batchDeleteProgressInstant = computed(() => !interfaceAnimationEnabled())
-/** 全选正在按筛选拉匹配全集（防连点）。 */
+/** COUNT / 分块删除进行中（防连点）。 */
 const batchSelectAllBusy = ref(false)
-/**
- * 异步全选拉回的匹配可选 id 缓存；切 tab/搜索清空。
- * 并集/已加载已覆盖全集时优先走同步解析，不依赖本缓存。
- */
-const fetchedMatchingSelectableIds = shallowRef<string[] | null>(null)
+/** all-matching 删除确认用的权威选中总数（SW COUNT；未回填前用本地估值）。 */
+const pendingDeleteAuthoritativeCount = ref<number | null>(null)
 
 const { error: showToastError, info: showToastInfo } = useAppToast()
 
@@ -383,7 +391,20 @@ async function handleRetryCloudPull(): Promise<void> {
   }
 }
 
-const detailExportSelectedCount = computed(() => selectedDetailExportIds.value.size)
+const detailExportSelectedCount = computed(() => countVaultBatchSelection(batchSelection.value))
+
+/** 传给列表的选中查找（含 all-matching 行级水位）。 */
+const selectedDetailExportIds = computed(() => ({
+  has: (id: string) => {
+    const row = listRows.value.find(item => item.id === id)
+    return isVaultBatchRowSelected(batchSelection.value, {
+      id,
+      ...(row?.savedAt ? { savedAt: row.savedAt } : {})
+    })
+  },
+  isRowSelected: (row: { id: string; savedAt?: string }) =>
+    isVaultBatchRowSelected(batchSelection.value, row)
+}))
 
 /** 可导出条目 id（编辑只属摘录；书签树无可选项）。 */
 const exportableDetailExportIds = computed(() => {
@@ -673,34 +694,15 @@ const batchActionsEnabled = computed(() =>
 
 const batchActionsDisabledHint = computed(() => t('vault_batch_actions_disabled_hint'))
 
-/** 当前筛选下匹配可选 id（小库首屏已齐时同步解析；否则用上次全选拉回的全集）。 */
-const matchingSelectableIdsForSelectAll = computed(() => {
-  const fromCache = resolveVaultBatchMatchingSelectableIdsFromCache({
-    activeFilter: activeFilter.value,
-    hasQuery: hasActiveVaultQuery.value,
-    loadedItems: items.value,
-    listTotal: listTotal.value,
-    selectableExcerptCount: isAllBrowseMode.value
-      ? unionPageState.value.selectableExcerptCount
-      : undefined
-  })
-  if (fromCache.complete) {
-    return { ids: fromCache.ids, complete: true as const }
+/** 全选瞬时匹配数占位：浏览全部用 selectableExcerptCount；其余用 listTotal。 */
+const provisionalMatchingSelectableCount = computed(() => {
+  if (isAllBrowseMode.value && unionPageState.value.selectableExcerptCount != null) {
+    return unionPageState.value.selectableExcerptCount
   }
-  const fetched = fetchedMatchingSelectableIds.value
-  if (fetched) {
-    return { ids: fetched, complete: true as const }
-  }
-  return { ids: fromCache.ids, complete: false as const }
+  return Math.max(0, listTotal.value)
 })
 
-const allMatchingSelected = computed(() => {
-  const resolved = matchingSelectableIdsForSelectAll.value
-  if (!resolved.complete) {
-    return false
-  }
-  return areAllMatchingVaultItemsSelected(resolved.ids, selectedDetailExportIds.value)
-})
+const allMatchingSelected = computed(() => isVaultBatchAllMatchingSelected(batchSelection.value))
 
 const batchSelectAllLabel = computed(() =>
   allMatchingSelected.value ? t('vault_batch_deselect_all') : t('vault_batch_select_all')
@@ -721,8 +723,8 @@ const batchSelectAllIcon = computed(() => {
 const batchSelectAllDisabled = computed(() =>
   shouldDisableVaultBatchSelectAll({
     busy: batchSelectAllBusy.value,
-    matchingComplete: matchingSelectableIdsForSelectAll.value.complete,
-    matchingCount: matchingSelectableIdsForSelectAll.value.ids.length,
+    matchingComplete: true,
+    matchingCount: provisionalMatchingSelectableCount.value,
     loadedSelectableCount: exportableDetailExportIds.value.length,
     loadedCount: items.value.length,
     listTotal: listTotal.value,
@@ -849,8 +851,7 @@ const vaultBatchCopyHint = computed(() => {
 
 /**
  * 当前选中 id → 类型。
- * 已加载行优先；未加载但在选中集内的 id 按 text_excerpt（编辑态仅摘录可选），
- * 保证删除/构成统计覆盖全选匹配全集。
+ * 已加载行优先；all-matching / 未加载选中按 text_excerpt（编辑态仅摘录可选）。
  */
 const selectedIdToKind = computed(() => {
   const map = new Map<string, VaultBatchItemKind>()
@@ -868,17 +869,28 @@ const selectedIdToKind = computed(() => {
       map.set(row.id, row.kind)
     }
   }
-  for (const id of selectedDetailExportIds.value) {
-    if (!map.has(id)) {
-      map.set(id, 'text_excerpt')
+  const state = batchSelection.value
+  if (state.mode === 'explicit') {
+    for (const id of state.selectedIds) {
+      if (!map.has(id)) {
+        map.set(id, 'text_excerpt')
+      }
     }
   }
   return map
 })
 
-const pendingDeleteComposition = computed(() =>
-  countVaultBatchSelectionByKind(new Set(pendingDeleteIds.value), selectedIdToKind.value)
-)
+const pendingDeleteComposition = computed(() => {
+  if (pendingDeleteAuthoritativeCount.value != null) {
+    const total = pendingDeleteAuthoritativeCount.value
+    return { total, excerpts: total, bookmarks: 0 }
+  }
+  if (batchSelection.value.mode === 'all-matching' && pendingDeleteIds.value.length === 0) {
+    const total = countVaultBatchSelection(batchSelection.value)
+    return { total, excerpts: total, bookmarks: 0 }
+  }
+  return countVaultBatchSelectionByKind(new Set(pendingDeleteIds.value), selectedIdToKind.value)
+})
 
 function enterBatchMode(): void {
   detailExportMode.value = true
@@ -886,100 +898,79 @@ function enterBatchMode(): void {
 
 function exitBatchMode(): void {
   detailExportMode.value = false
-  selectedDetailExportIds.value = new Set()
-  fetchedMatchingSelectableIds.value = null
+  batchSelection.value = createEmptyVaultBatchSelection()
+  pendingDeleteAuthoritativeCount.value = null
   batchSelectAllBusy.value = false
   bumpDetailExportSelectionRevision()
 }
 
 /** 切视图清空选中并轻提示（仅当原先在操作模式）。 */
 function clearBatchSelectionForViewChange(): void {
-  fetchedMatchingSelectableIds.value = null
-  if (!detailExportMode.value && selectedDetailExportIds.value.size === 0) {
+  if (!detailExportMode.value && countVaultBatchSelection(batchSelection.value) === 0) {
     return
   }
-  const wasActive = detailExportMode.value === true || selectedDetailExportIds.value.size > 0
+  const wasActive =
+    detailExportMode.value === true || countVaultBatchSelection(batchSelection.value) > 0
   exitBatchMode()
   if (wasActive) {
     showToastInfo(t('vault_batch_selection_cleared'))
   }
 }
 
-/** 按当前筛选拉匹配可选全集（搜索分页 / 浏览 LIST_SELECTABLE_EXCERPT_IDS 游标分页；不改列表已加载切片）。 */
-async function queryMatchingSelectableIdsForSelectAll(): Promise<string[]> {
-  const fromCache = resolveVaultBatchMatchingSelectableIdsFromCache({
-    activeFilter: activeFilter.value,
-    hasQuery: hasActiveVaultQuery.value,
-    loadedItems: items.value,
-    listTotal: listTotal.value,
-    selectableExcerptCount: isAllBrowseMode.value
-      ? unionPageState.value.selectableExcerptCount
-      : undefined
-  })
-  if (fromCache.complete) {
-    return fromCache.ids
+/** 全选后异步用 SW COUNT 校正已选数（listTotal 先行）。 */
+async function refreshAllMatchingSelectedCount(): Promise<void> {
+  const state = batchSelection.value
+  if (state.mode !== 'all-matching') {
+    return
   }
-
-  if (hasActiveVaultQuery.value) {
-    return fetchVaultBatchMatchingSelectableIds({
-      listPage: async (offset, limit) => {
-        const response = await searchVaultItems(buildSearchVaultPayload(limit, offset))
-        if (!response.ok || !('items' in response)) {
-          throw new Error(response.ok ? 'invalid_search' : response.errorCode)
-        }
-        return { items: response.items, total: response.total }
-      }
-    })
-  }
-
-  // 浏览态（全部 / 摘录）：走 SW 轻量游标接口，只拉活跃摘录 ID 不拉正文
-  return fetchVaultBatchSelectableExcerptIdsByCursor({
-    listPage: async (cursor, limit) => {
-      const response = await listSelectableExcerptIds({
-        limit,
-        cursor,
-        sort: VAULT_BROWSE_SORT
-      })
-      if (!response.ok) {
-        throw new Error(response.errorCode)
-      }
-      return {
-        ids: response.ids,
-        nextCursor: response.nextCursor,
-        hasMore: response.hasMore
-      }
+  try {
+    const response = await countVaultBatchSelectionRemote(
+      serializeVaultBatchAllMatchingSelection(state)
+    )
+    if (!response.ok || batchSelection.value.mode !== 'all-matching') {
+      return
     }
-  })
+    batchSelection.value = {
+      ...batchSelection.value,
+      matchingCountAtSelect: response.count + batchSelection.value.excludedIds.size
+    }
+    bumpDetailExportSelectionRevision()
+  } catch {
+    // 占位计数保留；不挡操作
+  }
 }
 
 async function handleBatchSelectAllOrClear(): Promise<void> {
   if (batchSelectAllBusy.value) {
     return
   }
-  const resolved = matchingSelectableIdsForSelectAll.value
-  if (
-    resolved.complete &&
-    areAllMatchingVaultItemsSelected(resolved.ids, selectedDetailExportIds.value)
-  ) {
-    selectedDetailExportIds.value = new Set()
+  if (isVaultBatchAllMatchingSelected(batchSelection.value)) {
+    batchSelection.value = createEmptyVaultBatchSelection()
     bumpDetailExportSelectionRevision()
     return
   }
 
-  batchSelectAllBusy.value = true
-  try {
-    const matchingIds = await queryMatchingSelectableIdsForSelectAll()
-    fetchedMatchingSelectableIds.value = matchingIds
-    selectedDetailExportIds.value = applyVaultBatchSelectAllOrClear(
-      matchingIds,
-      selectedDetailExportIds.value
-    )
-    bumpDetailExportSelectionRevision()
-  } catch {
-    showToastError(tMemoryError('MEMORY_OPERATION_FAILED'))
-  } finally {
-    batchSelectAllBusy.value = false
+  const filter = createVaultBatchFilterDescriptor({
+    filter: activeFilter.value,
+    query: debouncedQuery.value,
+    sort: VAULT_BROWSE_SORT
+  })
+  if (!filter) {
+    return
   }
+
+  // 全选瞬时：只读本机 revision + 切 mode，零 IPC 拉 ID
+  const vaultRevision = await getMemoryVaultRevision()
+  batchSelection.value = applyVaultBatchSelectAllOrClearMode(batchSelection.value, {
+    filter,
+    snapshot: {
+      vaultRevision,
+      capturedAt: new Date().toISOString()
+    },
+    matchingCountAtSelect: provisionalMatchingSelectableCount.value
+  })
+  bumpDetailExportSelectionRevision()
+  void refreshAllMatchingSelectedCount()
 }
 
 function handleVaultExportMenuSelect(id: string): void {
@@ -1185,7 +1176,7 @@ const vaultPanelUsesInnerScroll = computed(() => {
 })
 
 function handleToggleDetailExportSelection(id: string): void {
-  selectedDetailExportIds.value = toggleDetailExportSelectionSet(selectedDetailExportIds.value, id)
+  batchSelection.value = toggleVaultBatchSelectionId(batchSelection.value, id)
   bumpDetailExportSelectionRevision()
 }
 
@@ -1235,15 +1226,28 @@ async function runDetailExportAction(
   if (detailExportExporting.value || !detailExportMode.value) {
     return
   }
-  // 导出/复制范围 = 已选（显示态不再有导出入口）
-  const ids = [...selectedDetailExportIds.value]
-  if (ids.length < 1) {
+  const selectedCount = countVaultBatchSelection(batchSelection.value)
+  if (selectedCount < 1) {
+    return
+  }
+  if (channel === 'copy' && shouldWarnVaultBatchCopyLimit(selectedCount)) {
+    showToastInfo(
+      t('vault_batch_copy_limit_hint', [String(selectedCount), String(VAULT_BATCH_COPY_MAX_ITEMS)])
+    )
     return
   }
   detailExportExporting.value = true
   try {
+    const state = batchSelection.value
+    const exportPayload =
+      state.mode === 'all-matching'
+        ? { selection: serializeVaultBatchAllMatchingSelection(state) }
+        : { ids: [...state.selectedIds] }
+    if (state.mode === 'explicit' && state.selectedIds.size < 1) {
+      return
+    }
     if (channel === 'copy') {
-      const result = await copyDetailExportToClipboard(ids, format)
+      const result = await copyDetailExportToClipboard(exportPayload, format)
       if (!result.ok) {
         const errMsg = tMemoryError(result.errorCode)
         triggerMicroConfirm('vault:batch-copy', 'error', {
@@ -1265,7 +1269,7 @@ async function runDetailExportAction(
       return
     }
     // 下载：先组包算摘要开确认中间态；confirm 才真下载（失败不打开）
-    const result = await prepareDetailExport(ids, format)
+    const result = await prepareDetailExport(exportPayload, format)
     if (!result.ok) {
       showToastError(tMemoryError(result.errorCode))
       return
@@ -1598,7 +1602,6 @@ async function refreshFlatListSilent(): Promise<void> {
         return
       }
       unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
-      fetchedMatchingSelectableIds.value = null
       loadingMoreExcerptsError.value = ''
       items.value = response.items
       listTotal.value = response.total
@@ -1622,7 +1625,6 @@ async function refreshFlatListSilent(): Promise<void> {
       }
       const nextState = applyVaultUnionFirstPage(response, VAULT_BROWSE_SORT)
       unionPageState.value = nextState
-      fetchedMatchingSelectableIds.value = null
       loadingMoreExcerptsError.value = ''
       items.value = [...nextState.items]
       listTotal.value = nextState.total
@@ -1643,7 +1645,6 @@ async function refreshFlatListSilent(): Promise<void> {
         return
       }
       unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
-      fetchedMatchingSelectableIds.value = null
       loadingMoreExcerptsError.value = ''
       items.value = response.items
       listTotal.value = response.total
@@ -1903,7 +1904,6 @@ async function loadFlatAssetList() {
         return
       }
       unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
-      fetchedMatchingSelectableIds.value = null
       loadingMoreExcerptsError.value = ''
       items.value = response.items
       listTotal.value = response.total
@@ -1928,7 +1928,6 @@ async function loadFlatAssetList() {
       }
       const nextState = applyVaultUnionFirstPage(response, VAULT_BROWSE_SORT)
       unionPageState.value = nextState
-      fetchedMatchingSelectableIds.value = null
       loadingMoreExcerptsError.value = ''
       items.value = [...nextState.items]
       listTotal.value = nextState.total
@@ -1953,7 +1952,6 @@ async function loadFlatAssetList() {
     }
 
     unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
-    fetchedMatchingSelectableIds.value = null
     loadingMoreExcerptsError.value = ''
     items.value = response.items
     listTotal.value = response.total
@@ -2034,14 +2032,33 @@ function syncActiveFilterToUrl(filter: VaultTypeFilter) {
   }
 }
 
-function openBatchDeleteConfirm() {
+async function openBatchDeleteConfirm() {
   if (batchDeleting.value || !batchActionsEnabled.value) {
     return
   }
-  const ids = [...selectedDetailExportIds.value].filter(id => selectedIdToKind.value.has(id))
+  const state = batchSelection.value
+  if (state.mode === 'all-matching') {
+    pendingDeleteIds.value = []
+    pendingDeleteAuthoritativeCount.value = countVaultBatchSelection(state)
+    deleteConfirmError.value = ''
+    deleteConfirmOpen.value = true
+    try {
+      const response = await countVaultBatchSelectionRemote(
+        serializeVaultBatchAllMatchingSelection(state)
+      )
+      if (response.ok) {
+        pendingDeleteAuthoritativeCount.value = response.count
+      }
+    } catch {
+      // 保留 listTotal 占位
+    }
+    return
+  }
+  const ids = [...state.selectedIds].filter(id => selectedIdToKind.value.has(id))
   if (ids.length < 1) {
     return
   }
+  pendingDeleteAuthoritativeCount.value = null
   pendingDeleteIds.value = ids
   deleteConfirmError.value = ''
   deleteConfirmOpen.value = true
@@ -2052,6 +2069,7 @@ function openSingleDeleteConfirm(row: ExcerptVaultListRow) {
   if (batchDeleting.value || row.chromeOnly) {
     return
   }
+  pendingDeleteAuthoritativeCount.value = null
   pendingDeleteIds.value = [row.id]
   deleteConfirmError.value = ''
   deleteConfirmOpen.value = true
@@ -2063,6 +2081,7 @@ function closeDeleteConfirm() {
   }
   deleteConfirmOpen.value = false
   pendingDeleteIds.value = []
+  pendingDeleteAuthoritativeCount.value = null
   deleteConfirmError.value = ''
   shredFailedIds.value = new Set()
 }
@@ -2071,6 +2090,7 @@ function closeDeleteConfirm() {
 function dismissDeleteConfirmAfterSuccess(): void {
   deleteConfirmOpen.value = false
   pendingDeleteIds.value = []
+  pendingDeleteAuthoritativeCount.value = null
   deleteConfirmError.value = ''
 }
 
@@ -2097,20 +2117,9 @@ function removeExcerptRowsLocally(ids: readonly string[]): void {
   if (isAllBrowseMode.value) {
     unionPageState.value = removeItemsFromVaultUnionState(unionPageState.value, ids)
   }
-  if (fetchedMatchingSelectableIds.value) {
-    fetchedMatchingSelectableIds.value = fetchedMatchingSelectableIds.value.filter(
-      x => !idSet.has(x)
-    )
-  }
-  let selectionChanged = false
-  const nextSelected = new Set(selectedDetailExportIds.value)
-  for (const id of idSet) {
-    if (nextSelected.delete(id)) {
-      selectionChanged = true
-    }
-  }
-  if (selectionChanged) {
-    selectedDetailExportIds.value = nextSelected
+  const nextSelection = removeIdsFromVaultBatchSelection(batchSelection.value, ids)
+  if (nextSelection !== batchSelection.value) {
+    batchSelection.value = nextSelection
     bumpDetailExportSelectionRevision()
   }
   if (bookmarkExportableIds.value.some(x => idSet.has(x))) {
@@ -2229,8 +2238,118 @@ function focusVaultListAfterShred(): void {
 }
 
 async function confirmDeleteMemoryItem() {
+  if (batchDeleting.value) {
+    return
+  }
+
+  // all-matching：SW 按描述符分块扫删，回真实进度
+  if (batchSelection.value.mode === 'all-matching' && pendingDeleteIds.value.length === 0) {
+    const selectionState = batchSelection.value
+    const totalHint =
+      pendingDeleteAuthoritativeCount.value ?? countVaultBatchSelection(selectionState)
+    if (totalHint < 1) {
+      return
+    }
+    batchDeleting.value = true
+    shreddingDelete.value = true
+    suppressMediaInventoryDuringBatchDelete.value = true
+    batchDeleteProgressTotal.value = totalHint
+    batchDeleteProgressDone.value = 0
+    batchDeleteProgressFailCount.value = 0
+    deleteConfirmError.value = ''
+    shredFailedIds.value = new Set()
+    shredAbort?.abort()
+    shredAbort = new AbortController()
+    const signal = shredAbort.signal
+    window.addEventListener('keydown', handleShredEscapeKeydown)
+
+    let batchNeedsRevisionBump = false
+    let done = 0
+    let failCount = 0
+    const failedIds: string[] = []
+    let browseCursor: { savedAt: string; id: string } | null = null
+    let searchOffset = 0
+
+    try {
+      const selection = serializeVaultBatchAllMatchingSelection(selectionState)
+      while (!signal.aborted) {
+        const response = await deleteVaultBatchSelectionChunk({
+          selection,
+          browseCursor,
+          searchOffset,
+          limit: 200,
+          suppressVaultRevisionBump: true,
+          totalCountHint: totalHint
+        })
+        if (!response.ok) {
+          throw new Error(response.errorCode)
+        }
+        const removed = [...response.deletedIds, ...response.notFoundIds]
+        if (removed.length > 0) {
+          batchNeedsRevisionBump = true
+          removeExcerptRowsLocally(removed)
+        }
+        for (const id of response.failedIds) {
+          failCount += 1
+          failedIds.push(id)
+          markVaultShredFailed(id)
+        }
+        done += response.scannedCount
+        batchDeleteProgressDone.value = Math.min(done, totalHint)
+        batchDeleteProgressFailCount.value = failCount
+        if (!response.hasMore) {
+          break
+        }
+        browseCursor = response.browseCursor
+        searchOffset = response.searchOffset ?? searchOffset
+      }
+
+      if (failCount === 0) {
+        dismissDeleteConfirmAfterSuccess()
+        exitBatchMode()
+      } else {
+        deleteConfirmError.value = t('vault_delete_shred_fail_count', [String(failCount)])
+        pendingDeleteIds.value = [...failedIds]
+        pendingDeleteAuthoritativeCount.value = null
+        batchSelection.value = {
+          mode: 'explicit',
+          selectedIds: new Set(failedIds)
+        }
+        bumpDetailExportSelectionRevision()
+      }
+      focusVaultListAfterShred()
+    } catch (error) {
+      logger.warn('Memory', 'all-matching 分块删除异常', {
+        total: totalHint,
+        error: error instanceof Error ? error.message : String(error)
+      })
+      deleteConfirmError.value = t('vault_delete_failed')
+    } finally {
+      window.removeEventListener('keydown', handleShredEscapeKeydown)
+      shreddingDelete.value = false
+      shredAbort = null
+      if (batchNeedsRevisionBump) {
+        try {
+          await bumpMemoryVaultRevisionSignal()
+        } catch {
+          // bump 失败不挡关闭
+        }
+      }
+      suppressMediaInventoryDuringBatchDelete.value = false
+      batchDeleting.value = false
+      if (showingBookmarkTreeBrowse.value) {
+        scheduleBookmarkTreeRefresh()
+      }
+      if (deferredVaultRefreshAfterShred) {
+        deferredVaultRefreshAfterShred = false
+        refreshVisibleVaultPanel()
+      }
+    }
+    return
+  }
+
   const ids = pendingDeleteIds.value
-  if (ids.length < 1 || batchDeleting.value) {
+  if (ids.length < 1) {
     return
   }
 
@@ -2346,13 +2465,11 @@ async function confirmDeleteMemoryItem() {
     } else {
       const failMsg = t('vault_delete_shred_fail_count', [String(result.failCount)])
       deleteConfirmError.value = failMsg
-      // 仅保留失败 id，便于确认钮重试
       pendingDeleteIds.value = [...result.failedIds]
-      const next = new Set(selectedDetailExportIds.value)
-      for (const id of ids) {
-        if (!result.failedIds.includes(id)) next.delete(id)
-      }
-      selectedDetailExportIds.value = next
+      batchSelection.value = removeIdsFromVaultBatchSelection(
+        batchSelection.value,
+        ids.filter(id => !result.failedIds.includes(id))
+      )
       bumpDetailExportSelectionRevision()
     }
     focusVaultListAfterShred()
@@ -2364,7 +2481,6 @@ async function confirmDeleteMemoryItem() {
     deleteConfirmError.value = t('vault_delete_failed')
   } finally {
     window.removeEventListener('keydown', handleShredEscapeKeydown)
-    // 先结束碎纸锁，再统一 bump，使面板/媒体条只吃批末一次 revision
     shreddingDelete.value = false
     shredAbort = null
     if (isMultiBatch && batchNeedsRevisionBump) {
@@ -2483,7 +2599,6 @@ onMounted(() => {
     listRows.value = []
     listTotal.value = 0
     unionPageState.value = createEmptyVaultUnionPaginationState(VAULT_BROWSE_SORT)
-    fetchedMatchingSelectableIds.value = null
     autoExtractIndex.value = new Map()
     bookmarkIndex.value = null
     void refreshProfileOwnerId()
@@ -2728,7 +2843,7 @@ onUnmounted(() => {
                   :aria-label="
                     batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint
                   "
-                  @click="openBatchDeleteConfirm"
+                  @click="void openBatchDeleteConfirm()"
                 >
                   <AppIcon name="delete" size="22px" />
                 </AppIconButton>

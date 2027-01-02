@@ -87,8 +87,8 @@ export function vaultBatchDeleteConfirmPlaceholders(
 }
 
 /**
+ * @deprecated 方案 B 后 UI 全选走 `vault-batch-selection-state`；本函数仅保留给既有 Set 契约测。
  * 当前筛选下匹配可选项是否已全部勾上（含未加载分页条目）。
- * matchingIds = 按 tab/搜索口径得到的可选全集，不限于已渲染批次。
  */
 export function areAllMatchingVaultItemsSelected(
   matchingIds: readonly string[],
@@ -104,8 +104,8 @@ export function areAllMatchingVaultItemsSelected(
 }
 
 /**
+ * @deprecated 方案 B 后 UI 全选走 `applyVaultBatchSelectAllOrClearMode`（零物化 ID）。
  * 全选 = 写入匹配全集 id；已全选再点 → 空集（取消全选）。
- * matchingIds 须为当前筛选下全部可选摘录，不依赖虚拟列表已加载页。
  */
 export function applyVaultBatchSelectAllOrClear(
   matchingIds: readonly string[],

@@ -1516,6 +1516,7 @@ export const MESSAGE_KEYS = [
   'vault_batch_actions_disabled_hint',
   'vault_batch_copy',
   'vault_batch_copy_hint',
+  'vault_batch_copy_limit_hint',
   'vault_batch_delete',
   'vault_batch_delete_confirm_body',
   'vault_batch_delete_confirm_title',

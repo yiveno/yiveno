@@ -12,8 +12,52 @@ import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 import { CAPTURE_ECHO_SELECTED_TEXT_MAX } from '@/core/messaging/capture-echo-limits'
 
-const exportDetailExportPayloadSchema = z.object({
-  ids: z.array(z.uuid()).min(1)
+/** 金库批量 all-matching 筛选描述符（可序列化，SW 重放同口径）。 */
+const vaultBatchFilterDescriptorSchema = z.object({
+  filter: z.enum(['all', 'text_excerpt']),
+  query: z.string().max(200),
+  sort: z.enum(['newest', 'oldest'])
+})
+
+/** 全选快照水位。 */
+const vaultBatchSelectionSnapshotSchema = z.object({
+  vaultRevision: z.number().int().nonnegative(),
+  capturedAt: z.iso.datetime()
+})
+
+/** all-matching 选中态 wire（描述符 + 排除集 + 水位）。 */
+const vaultBatchAllMatchingSelectionSchema = z.object({
+  filter: vaultBatchFilterDescriptorSchema,
+  excludedIds: z.array(z.uuid()).max(50_000),
+  snapshot: vaultBatchSelectionSnapshotSchema
+})
+
+const exportDetailExportPayloadSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1).optional(),
+    selection: vaultBatchAllMatchingSelectionSchema.optional()
+  })
+  .refine(value => (value.ids?.length ?? 0) > 0 || value.selection != null, {
+    message: 'ids_or_selection_required'
+  })
+
+/** 计数 / 分块删：all-matching 描述符。 */
+const countVaultBatchSelectionPayloadSchema = vaultBatchAllMatchingSelectionSchema
+
+const deleteVaultBatchSelectionChunkPayloadSchema = z.object({
+  selection: vaultBatchAllMatchingSelectionSchema,
+  /** 浏览态游标；搜索态用 searchOffset。 */
+  browseCursor: z
+    .object({
+      savedAt: z.string().min(1),
+      id: z.string().uuid()
+    })
+    .nullable()
+    .optional(),
+  searchOffset: z.number().int().nonnegative().optional(),
+  limit: z.number().int().positive().max(2000).optional(),
+  suppressVaultRevisionBump: z.boolean().optional(),
+  totalCountHint: z.number().int().positive().max(100_000).optional()
 })
 
 /** 保存时截预览：调用方 / sender.tab 透传的窗与标签（SW 无可靠 currentWindow）。 */
@@ -474,11 +518,25 @@ export type RecordRecallSettleMessage = {
   payload: z.infer<typeof recordRecallSettlePayloadSchema>
 }
 
-/** 多选导出 detail export（§5.10.4；≥1 条）。 */
+/** 多选导出 detail export（§5.10.4；≥1 条；可传 ids 或 all-matching selection）。 */
 export type ExportDetailExportMessage = {
   scope: BackgroundMessageScope
   type: 'EXPORT_DETAIL_EXPORT'
   payload: z.infer<typeof exportDetailExportPayloadSchema>
+}
+
+/** 金库批量 all-matching：按描述符+排除+水位计数。 */
+export type CountVaultBatchSelectionMessage = {
+  scope: BackgroundMessageScope
+  type: 'COUNT_VAULT_BATCH_SELECTION'
+  payload: z.infer<typeof countVaultBatchSelectionPayloadSchema>
+}
+
+/** 金库批量 all-matching：扫一页匹配 id 并 softDeleteMany。 */
+export type DeleteVaultBatchSelectionChunkMessage = {
+  scope: BackgroundMessageScope
+  type: 'DELETE_VAULT_BATCH_SELECTION_CHUNK'
+  payload: z.infer<typeof deleteVaultBatchSelectionChunkPayloadSchema>
 }
 
 /** 读取本机页面预览截图（悬停浮层；无则 PAGE_PREVIEW_NOT_FOUND）。 */
@@ -568,6 +626,8 @@ export type MemoryBackgroundMessage =
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
   | DeleteMemoryItemsBatchMessage
+  | DeleteVaultBatchSelectionChunkMessage
+  | CountVaultBatchSelectionMessage
   | BumpMemoryVaultRevisionMessage
   | UpdateMemoryNoteMessage
   | UpdateMemoryTitleMessage
@@ -784,6 +844,27 @@ export type DeleteMemoryItemsBatchSuccessResponse = {
   failedIds: string[]
 }
 
+/** all-matching 选中计数。 */
+export type CountVaultBatchSelectionSuccessResponse = {
+  ok: true
+  count: number
+  excerpts: number
+  bookmarks: number
+}
+
+/** all-matching 分块删除一页。 */
+export type DeleteVaultBatchSelectionChunkSuccessResponse = {
+  ok: true
+  deletedIds: string[]
+  notFoundIds: string[]
+  failedIds: string[]
+  browseCursor: VaultUnionKey | null
+  searchOffset: number | null
+  hasMore: boolean
+  /** 本分块扫到的匹配 id 数（含删失败）。 */
+  scannedCount: number
+}
+
 /** 批删收尾 bump vaultRevision。 */
 export type BumpMemoryVaultRevisionSuccessResponse = {
   ok: true
@@ -845,6 +926,8 @@ export type MemoryBackgroundResponse =
   | GetMemoryMediaUsageSuccessResponse
   | ClearPagePreviewCacheSuccessResponse
   | DeleteMemoryItemsBatchSuccessResponse
+  | DeleteVaultBatchSelectionChunkSuccessResponse
+  | CountVaultBatchSelectionSuccessResponse
   | BumpMemoryVaultRevisionSuccessResponse
   | CompleteManualExcerptTitleSuccessResponse
   | MemoryItemErrorResponse
@@ -942,6 +1025,18 @@ export function parseRecordRecallSettlePayload(value: unknown) {
 export function parseExportDetailExportPayload(value: unknown) {
   return exportDetailExportPayloadSchema.parse(value)
 }
+
+export function parseCountVaultBatchSelectionPayload(value: unknown) {
+  return countVaultBatchSelectionPayloadSchema.parse(value)
+}
+
+export function parseDeleteVaultBatchSelectionChunkPayload(value: unknown) {
+  return deleteVaultBatchSelectionChunkPayloadSchema.parse(value)
+}
+
+export type VaultBatchAllMatchingSelectionPayload = z.infer<
+  typeof vaultBatchAllMatchingSelectionSchema
+>
 
 export function parseGetPagePreviewPayload(value: unknown) {
   return getPagePreviewPayloadSchema.parse(value)

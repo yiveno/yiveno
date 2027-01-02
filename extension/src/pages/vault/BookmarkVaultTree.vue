@@ -39,8 +39,8 @@ const props = withDefaults(
     query?: string
     /** 全量导入完成后才展示「未同步」 */
     showUnsyncedFlags?: boolean
-    /** detail export 多选 id 集合 */
-    selectedDetailExportIds?: Set<string>
+    /** detail export 多选 id 集合（或 has 查找） */
+    selectedDetailExportIds?: Set<string> | { has: (id: string) => boolean }
     /** 为 true 时书签行进入 detail export 多选（点行切换） */
     showDetailExportSelection?: boolean
     /** 多选 revision，配合 v-memo 减少无关行重绘。 */

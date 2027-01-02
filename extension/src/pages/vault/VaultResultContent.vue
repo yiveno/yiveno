@@ -47,7 +47,12 @@ const props = withDefaults(
     /** 本会话是否进过书签树浏览（保活门闩）。 */
     treeBrowseSessionEntered: boolean
     detailExportMode: boolean
-    selectedDetailExportIds: Set<string>
+    selectedDetailExportIds:
+      | Set<string>
+      | {
+          has: (id: string) => boolean
+          isRowSelected?: (row: { id: string; savedAt?: string }) => boolean
+        }
     detailExportSelectionRevision: number
     autoExtractIndex: ReadonlyMap<string, AutoExtractIndexEntry>
     bookmarkSyncReady: boolean

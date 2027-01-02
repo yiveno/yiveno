@@ -2865,6 +2865,19 @@
       }
     }
   },
+  "vault_batch_copy_limit_hint": {
+    "message": "已选 $count$ 项，超过复制上限 $max$。请缩小选中范围，或改用导出文件。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "1200"
+      },
+      "max": {
+        "content": "$2",
+        "example": "500"
+      }
+    }
+  },
   "vault_batch_actions_disabled_hint": {
     "message": "请先选中至少一项"
   },

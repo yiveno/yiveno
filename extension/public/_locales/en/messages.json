@@ -2866,6 +2866,19 @@
       }
     }
   },
+  "vault_batch_copy_limit_hint": {
+    "message": "Too many items to copy ($count$). Limit is $max$. Narrow the selection or export as a file instead.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "1200"
+      },
+      "max": {
+        "content": "$2",
+        "example": "500"
+      }
+    }
+  },
   "vault_batch_actions_disabled_hint": {
     "message": "Select at least one item"
   },

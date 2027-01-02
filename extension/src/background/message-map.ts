@@ -54,9 +54,11 @@ import {
   parseCaptureRegionPreviewPayload,
   parseCaptureTextExcerptPayload,
   parseCompleteManualExcerptTitlePayload,
+  parseCountVaultBatchSelectionPayload,
   parseDeleteMemoryItemPayload,
   parseDeleteMemoryItemsBatchPayload,
   parseDeleteNoteEntryPayload,
+  parseDeleteVaultBatchSelectionChunkPayload,
   parseExportDetailExportPayload,
   parseGetExcerptMediaRepairInventoryPayload,
   parseGetMemoryItemPayload,
@@ -174,9 +176,11 @@ import {
   handleClearPagePreviewCache,
   handleCompleteManualExcerptTitle,
   handleBumpMemoryVaultRevision,
+  handleCountVaultBatchSelection,
   handleDeleteMemoryItem,
   handleDeleteMemoryItemsBatch,
   handleDeleteNoteEntry,
+  handleDeleteVaultBatchSelectionChunk,
   handleExportDetailExport,
   handleGetExcerptMediaRepairInventory,
   handleGetExcerptMediaRepairProgress,
@@ -535,6 +539,22 @@ export const MESSAGE_MAP: Record<string, MessageMapEntry> = {
     schemaFromParse(parseDeleteMemoryItemsBatchPayload),
     async payload =>
       handleDeleteMemoryItemsBatch(payload as Parameters<typeof handleDeleteMemoryItemsBatch>[0])
+  ),
+  COUNT_VAULT_BATCH_SELECTION: entry(
+    'COUNT_VAULT_BATCH_SELECTION',
+    schemaFromParse(parseCountVaultBatchSelectionPayload),
+    async payload =>
+      handleCountVaultBatchSelection(
+        payload as Parameters<typeof handleCountVaultBatchSelection>[0]
+      )
+  ),
+  DELETE_VAULT_BATCH_SELECTION_CHUNK: entry(
+    'DELETE_VAULT_BATCH_SELECTION_CHUNK',
+    schemaFromParse(parseDeleteVaultBatchSelectionChunkPayload),
+    async payload =>
+      handleDeleteVaultBatchSelectionChunk(
+        payload as Parameters<typeof handleDeleteVaultBatchSelectionChunk>[0]
+      )
   ),
   BUMP_MEMORY_VAULT_REVISION: entry('BUMP_MEMORY_VAULT_REVISION', noPayloadSchema, async () =>
     handleBumpMemoryVaultRevision()
