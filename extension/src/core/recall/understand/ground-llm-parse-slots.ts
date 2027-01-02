@@ -302,6 +302,19 @@ function clueHasVideoGenreSurface(normalizedClue: string): boolean {
   return VIDEO_GENRE_CONTENT_SURFACES.some(surface => clueHasSurface(normalizedClue, surface))
 }
 
+/**
+ * 产品格式口语（docs/documentation/tutorial/readme）：clueOnly 只挡条目 enrichment；
+ * 线索侧仍撑 article（1-102-3；与规则 collectLexiconHits / 「我存的docs」同口径）。
+ */
+function clueHasArticleFormatSurface(normalizedClue: string): boolean {
+  return RECALL_OBJECT_TYPE_LEXICON.some(
+    entry =>
+      entry.value === 'article' &&
+      entry.clueOnly === true &&
+      clueHasSurface(normalizedClue, entry.surface)
+  )
+}
+
 /** song 的 clueOnly 歧义表面（music/音乐/track/歌曲…）；无强曲目时不得单独撑 LLM song。 */
 function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolean {
   const songSurfaces = RECALL_OBJECT_TYPE_LEXICON.filter(entry => entry.value === 'song')
@@ -321,6 +334,7 @@ function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolea
  * - page 认资产 kind（网站/网页/页面/website/webpage）；英文弱 page/site/link 不撑类型
  * - song：仅 clueOnly 歧义词且无强曲目表面时拒绝 LLM 提议（纠错十九 · S3）；隐式曲目仍放行
  * - video：子体裁（电影/纪录片/documentary…）允许落地，即使 documentary 为 clueOnly
+ * - article：产品格式口语（docs/tutorial/readme…）允许落地，即使表面 clueOnly（1-102-3）
  */
 export function groundObjectTypes(
   clue: string,
@@ -337,6 +351,7 @@ export function groundObjectTypes(
   const kept = new Set<RecallObjectType>()
   const strongSongSurface = clueImpliesSongObjectType(normalized)
   const videoGenreSurface = clueHasVideoGenreSurface(normalized)
+  const articleFormatSurface = clueHasArticleFormatSurface(normalized)
 
   for (const type of types ?? []) {
     if (excluded.has(type)) {
@@ -354,6 +369,12 @@ export function groundObjectTypes(
     }
     if (type === 'video') {
       if (hasObjectTypeSurfaceEvidence(normalized, type) || videoGenreSurface) {
+        kept.add(type)
+      }
+      continue
+    }
+    if (type === 'article') {
+      if (hasObjectTypeSurfaceEvidence(normalized, type) || articleFormatSurface) {
         kept.add(type)
       }
       continue
@@ -385,11 +406,6 @@ export function groundObjectTypes(
     kept.add('page')
   }
 
-  // code docs：code 优先于伴随 article
-  if (kept.has('code') && kept.has('article')) {
-    kept.delete('article')
-  }
-
   // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）
   if (!excluded.has('song') && strongSongSurface) {
     kept.add('song')
@@ -398,6 +414,16 @@ export function groundObjectTypes(
   // video 子体裁（含 clueOnly 纪录片/documentary）：线索点名即落地
   if (!excluded.has('video') && videoGenreSurface) {
     kept.add('video')
+  }
+
+  // article 产品格式口语（含 clueOnly docs/tutorial…）：线索点名即落地（对齐规则路径）
+  if (!excluded.has('article') && articleFormatSurface) {
+    kept.add('article')
+  }
+
+  // code docs：code 优先于伴随 article
+  if (kept.has('code') && kept.has('article')) {
+    kept.delete('article')
   }
 
   return kept.size > 0 ? [...kept] : undefined

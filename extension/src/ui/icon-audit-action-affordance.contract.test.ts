@@ -125,10 +125,9 @@ describe('Icon 审计 · P1 一致化契约', () => {
       /<AppButton[\s\S]{0,360}data-testid="vault-excerpt-media-repair-cancel"[\s\S]{0,360}<AppIcon name="square"[\s\S]{0,160}t\('vault_excerpt_media_repair_cancel'\)/
     )
 
+    // 2-102-6：导入完成态已移除撤销整批 UI；禁再要求 undo 钮
     const unboxVue = readExt('ui/ImportUnboxRitual.vue')
-    expect(unboxVue).toMatch(
-      /<AppButton[\s\S]{0,360}data-testid="import-unbox-ritual-undo"[\s\S]{0,360}<AppIcon name="undo"[\s\S]{0,160}labels\.undo/
-    )
+    expect(unboxVue).not.toContain('import-unbox-ritual-undo')
 
     const renderTs = readExt('content/selection-toolbar/selection-toolbar-render.ts')
     const utilsTs = readExt('content/selection-toolbar/selection-toolbar-utils.ts')

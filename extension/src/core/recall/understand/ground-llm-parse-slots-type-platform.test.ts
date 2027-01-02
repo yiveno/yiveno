@@ -130,6 +130,22 @@ describe('groundObjectTypes · video 纪录片子体裁（clueOnly 仍落地）'
   })
 })
 
+describe('groundObjectTypes · article 产品格式口语（clueOnly 仍落地）', () => {
+  it('docs/tutorial/documentation/readme 线索落地 article；与规则路径同口径（1-102-3）', () => {
+    expect(groundObjectTypes('我存的docs', undefined)).toEqual(['article'])
+    expect(
+      groundObjectTypes("any frontend framework docs, doesn't matter which", ['article'])
+    ).toEqual(['article'])
+    expect(groundObjectTypes('Vue composition API tutorial notes', undefined)).toEqual(['article'])
+    expect(groundObjectTypes('component library documentation overview', ['article'])).toEqual([
+      'article'
+    ])
+    expect(groundObjectTypes('project readme I saved', undefined)).toEqual(['article'])
+    // code docs：code 优先，不伴随 article
+    expect(groundObjectTypes('code docs I saved', ['code', 'article'])).toEqual(['code'])
+  })
+})
+
 describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
   it('clueOnly music 不自动补 song（防 Lyria）', () => {
     expect(groundObjectTypes('Lyria generative music notes', undefined)).toBeUndefined()

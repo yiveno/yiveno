@@ -667,11 +667,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
   },
   {
     from: 'pages/vault/Vault.vue',
-    to: 'infrastructure/recall/detail-export-selection',
-    tier: '随改动收敛'
-  },
-  {
-    from: 'pages/vault/Vault.vue',
     to: 'infrastructure/storage/detail-delete-notice-storage',
     tier: '随改动收敛'
   },
@@ -736,11 +731,6 @@ const MATRIX_EDGE_ALLOWLIST: readonly PreciseEdgeAllow[] = [
     to: 'application/import/import-types',
     tier: '随改动收敛',
     typeOnly: true
-  },
-  {
-    from: 'pages/vault/use-import-highlights.ts',
-    to: 'application/import/import-undo',
-    tier: '随改动收敛'
   },
   {
     from: 'pages/vault/use-import-highlights.ts',

@@ -59,7 +59,7 @@ describe('选中高度几何 · 源码契约', () => {
     )
     expect(list).not.toMatch(/height: `\$\{measured\}px`/)
     expect(list).toMatch(/overflow-anchor:\s*none/)
-    expect(list).toMatch(/isDetailExportSelected\(row\.id\)/)
+    expect(list).toMatch(/isDetailExportSelected\(row\)/)
     expect(list).not.toMatch(/props\.detailExportSelectionRevision/)
   })
 })

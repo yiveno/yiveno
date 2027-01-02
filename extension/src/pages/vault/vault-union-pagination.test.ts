@@ -272,8 +272,11 @@ describe('Vault.vue 去全量化静态契约 (0101-25 P3)', () => {
     expect(source).not.toMatch(/all:\s*true/)
 
     expect(source).toContain('listVaultUnionPage')
-    expect(source).toContain('listSelectableExcerptIds')
-    expect(source).toContain('fetchVaultBatchSelectableExcerptIdsByCursor')
+    // 全选改 mode+排除集：UI 不再物化 LIST_SELECTABLE / 游标拉 ID
+    expect(source).toContain('applyVaultBatchSelectAllOrClearMode')
+    expect(source).toContain('deleteVaultBatchSelectionChunk')
+    expect(source).not.toContain('fetchVaultBatchSelectableExcerptIdsByCursor')
+    expect(source).not.toContain('listSelectableExcerptIds(')
   })
 })
 
