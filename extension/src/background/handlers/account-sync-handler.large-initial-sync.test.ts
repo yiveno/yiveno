@@ -450,7 +450,7 @@ describe('9-102-2：首次大同步三缺口反例测试', () => {
       batchCalls += 1
       if (batchCalls === 2) {
         // 第 2 批网络返回前账号代际失效（换号/登出）
-        bumpSessionEpoch()
+        bumpSessionEpoch('account_switch')
       }
       return { written: batch.length }
     })

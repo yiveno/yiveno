@@ -254,7 +254,7 @@ export async function persistSyncPrefsAfterPush(input: {
 /** 将弹性 push 隔离结果并入死信表。 */
 export function applyIsolatedToDeadLetters(
   existing: PushDeadLetters | undefined,
-  isolated: ResilientPushResult['isolated'],
+  isolated: readonly ResilientPushResult['isolated'][number][],
   nowIso: string
 ): PushDeadLetters | undefined {
   if (isolated.length === 0) {
