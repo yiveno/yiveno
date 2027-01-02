@@ -1896,10 +1896,10 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-/* 二级信息：次级色；缺项不占位；窄宽换行不挤压时间 */
+/* 二级信息：次级色；缺项不占位；单行截断来源链接不换行，时间与云同步不被挤压 */
 .detail-header-meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
@@ -1959,8 +1959,9 @@ onBeforeUnmount(() => {
   color: var(--asset-highlight);
 }
 
-/* 云同步态固定在行末；三态同几何，切换不跳 */
+/* 云同步态固定在行末；三态同几何，切换不跳、不被挤压 */
 .detail-header-meta__sync {
+  flex-shrink: 0;
   margin-left: auto;
 }
 
