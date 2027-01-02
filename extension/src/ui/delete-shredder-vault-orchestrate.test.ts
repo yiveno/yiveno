@@ -211,4 +211,129 @@ describe('runVaultDeleteShredder', () => {
     expect(cancel).toHaveBeenCalled()
     expect(removed).toEqual(['ok-1'])
   })
+
+  it('deleteBatch + 动画开：屏内可见行碎纸动画保留，屏外条目分块批量软删，进度按 done/total 推进，失败项可重试', async () => {
+    interfaceAnimationEnabled.mockReturnValue(true)
+    const resolvers: Array<() => void> = []
+    playListRowShred.mockImplementation(() => {
+      const cancel = vi.fn()
+      const done = new Promise<void>(resolve => {
+        resolvers.push(resolve)
+      })
+      return { cancel, done }
+    })
+
+    const scrollRoot = document.createElement('div')
+    Object.defineProperty(scrollRoot, 'getBoundingClientRect', {
+      value: () => ({ top: 0, bottom: 400, left: 0, right: 500, width: 500, height: 400 })
+    })
+    const mkEls = (top: number) => {
+      const slotEl = document.createElement('div')
+      const cardEl = document.createElement('div')
+      Object.defineProperty(slotEl, 'getBoundingClientRect', {
+        value: () => ({ top, bottom: top + 100, left: 0, right: 500, width: 500, height: 100 })
+      })
+      return { slotEl, cardEl }
+    }
+    const elsMap: Record<string, { slotEl: HTMLElement; cardEl: HTMLElement } | null> = {
+      'vis-1': mkEls(10),
+      'vis-2': mkEls(120)
+    }
+
+    const batchCalls: Array<{ ids: readonly string[]; totalHint: number }> = []
+    const removedBatches: Array<readonly string[]> = []
+    const failed: string[] = []
+    const progress: Array<{ done: number; total: number; failCount: number }> = []
+    const deleteOne = vi.fn()
+
+    const items = [
+      makeItem('vis-1'),
+      makeItem('vis-2'),
+      makeItem('off-1'),
+      makeItem('off-2'),
+      makeItem('off-fail'),
+      makeItem('off-3')
+    ]
+
+    const runPromise = runVaultDeleteShredder(items, {
+      deleteOne,
+      deleteBatch: async (ids, totalHint) => {
+        batchCalls.push({ ids: [...ids], totalHint })
+        return {
+          deletedIds: ids.filter(id => id !== 'off-fail'),
+          notFoundIds: [],
+          failedIds: ids.filter(id => id === 'off-fail')
+        }
+      },
+      batchChunkSize: 2,
+      findRowEls: id => elsMap[id] ?? null,
+      getScrollRoot: () => scrollRoot,
+      removeLocally: () => {},
+      removeLocallyBatch: ids => {
+        removedBatches.push([...ids])
+      },
+      markFailed: id => {
+        failed.push(id)
+      },
+      onProgress: (done, total, failCount) => {
+        progress.push({ done, total, failCount })
+      }
+    })
+
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+
+    // 不走逐条 deleteOne；屏内 2 条 1 批，屏外 4 条按 chunkSize=2 分 2 批
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(batchCalls).toEqual([
+      { ids: ['vis-1', 'vis-2'], totalHint: 6 },
+      { ids: ['off-1', 'off-2'], totalHint: 6 },
+      { ids: ['off-fail', 'off-3'], totalHint: 6 }
+    ])
+    // 屏内 2 行启动碎纸动画，仪式结束前不提前 removeLocallyBatch
+    expect(playListRowShred).toHaveBeenCalledTimes(2)
+    expect(removedBatches).toEqual([])
+    expect(failed).toEqual(['off-fail'])
+
+    resolvers.forEach(r => r())
+    const result = await runPromise
+
+    expect(result).toEqual({ successCount: 5, failCount: 1, failedIds: ['off-fail'] })
+    expect(removedBatches).toEqual([['vis-1', 'vis-2', 'off-1', 'off-2', 'off-3']])
+    expect(progress[0]).toEqual({ done: 2, total: 6, failCount: 0 })
+    expect(progress[1]).toEqual({ done: 4, total: 6, failCount: 0 })
+    expect(progress[2]).toEqual({ done: 6, total: 6, failCount: 1 })
+  })
+
+  it('deleteBatch + abort：中途跳过停止后续分块，已成功批次统一本地移除', async () => {
+    interfaceAnimationEnabled.mockReturnValue(false)
+    const ac = new AbortController()
+    const batchCalls: string[][] = []
+    const removedBatches: string[][] = []
+
+    const result = await runVaultDeleteShredder(
+      [makeItem('a'), makeItem('b'), makeItem('c'), makeItem('d')],
+      {
+        deleteOne: vi.fn(),
+        deleteBatch: async ids => {
+          batchCalls.push([...ids])
+          // 第一批完成后中止
+          ac.abort()
+          return { deletedIds: [...ids], notFoundIds: [], failedIds: [] }
+        },
+        batchChunkSize: 2,
+        findRowEls: () => null,
+        getScrollRoot: () => null,
+        removeLocally: () => {},
+        removeLocallyBatch: ids => {
+          removedBatches.push([...ids])
+        },
+        markFailed: () => {}
+      },
+      ac.signal
+    )
+
+    expect(batchCalls).toEqual([['a', 'b']])
+    expect(removedBatches).toEqual([['a', 'b']])
+    expect(result).toEqual({ successCount: 2, failCount: 0, failedIds: [] })
+  })
 })

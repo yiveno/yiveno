@@ -273,6 +273,9 @@ export const MEMORY_ITEM_BULK_IMPORT_BATCH_SIZE = 2000 as const
 export const KEYWORD_INDEX_CANDIDATE_ID_CAP = 2000 as const
 
 /**
- * putMany 走批内增量的最大条数；更大则标 dirty 等 Recall rebuild，避免超长事务。
+ * putMany / softDeleteMany 走批内增量的最大条数；更大则标 dirty 等 Recall rebuild，避免超长事务。
  */
 export const KEYWORD_INDEX_PUT_MANY_INCREMENTAL_MAX = 500 as const
+
+/** 批量软删单块条数（100–200，控制单事务时长与进度颗粒度）。 */
+export const MEMORY_ITEM_SOFT_DELETE_BATCH_CHUNK_SIZE = 200 as const

@@ -10,6 +10,7 @@ import {
   handleClearPagePreviewCache,
   handleBumpMemoryVaultRevision,
   handleDeleteMemoryItem,
+  handleDeleteMemoryItemsBatch,
   handleGetMemoryItem,
   handleGetMemoryMediaUsage,
   handleListAutoExtractIndex,
@@ -532,6 +533,46 @@ describe('memory-handler', () => {
     ).toBe(true)
     wrapAdd.mockRestore()
     wrapSoft.mockRestore()
+  })
+
+  it('handleDeleteMemoryItemsBatch 批量软删混合条目、批量写墓碑并支持抑制 vaultRevision bump', async () => {
+    const excerpt = await handleCaptureTextExcerpt({
+      selectedText: 'batch handler excerpt',
+      sourceUrl: 'https://example.com/article',
+      pageTitle: 'Batch Handler'
+    })
+    expect(excerpt.ok).toBe(true)
+    if (!excerpt.ok || !('item' in excerpt)) return
+
+    const bookmark = await memoryItemService.upsertBookmarkFromChrome({
+      payload: {
+        title: 'Batch Bookmark',
+        url: 'https://bookmark.example.com',
+        chromeBookmarkId: 'chrome-batch-handler-1'
+      },
+      captureEntry: 'sync'
+    })
+    const missingId = '99999999-9999-4999-8999-999999999999'
+
+    const revisionStorage = await import('@/infrastructure/storage/memory-vault-revision-storage')
+    const bumpSpy = vi.spyOn(revisionStorage, 'bumpMemoryVaultRevision')
+
+    const res = await handleDeleteMemoryItemsBatch({
+      ids: [excerpt.item.id, bookmark.id, missingId],
+      suppressVaultRevisionBump: true,
+      totalCountHint: 3
+    })
+    expect(res.ok).toBe(true)
+    if (!res.ok || !('deletedIds' in res)) return
+    expect(res.deletedIds.sort()).toEqual([excerpt.item.id, bookmark.id].sort())
+    expect(res.notFoundIds).toEqual([missingId])
+    expect(res.failedIds).toEqual([])
+    expect(bumpSpy).not.toHaveBeenCalled()
+
+    const { readChromeBookmarkDeleteTombstoneIds } =
+      await import('@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage')
+    expect((await readChromeBookmarkDeleteTombstoneIds()).has('chrome-batch-handler-1')).toBe(true)
+    bumpSpy.mockRestore()
   })
 
   it('handleRecordRecallDismiss 写回 dismissCount', async () => {

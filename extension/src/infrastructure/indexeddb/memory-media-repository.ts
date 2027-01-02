@@ -509,8 +509,11 @@ export class MemoryMediaRepository {
 
         let releasedRefs = 0
         const affectedSha = new Set<string>()
-        for (const itemId of uniqueIds) {
-          const refs = await listRefsByItemInTx(refStore, ownerId, itemId)
+        const refLists = await Promise.all(
+          uniqueIds.map(itemId => listRefsByItemInTx(refStore, ownerId, itemId))
+        )
+        const refsToUpdate: MemoryMediaRefRecord[] = []
+        for (const refs of refLists) {
           for (const ref of refs) {
             if (ref.deletedAt != null) {
               continue
@@ -518,14 +521,16 @@ export class MemoryMediaRepository {
             if (ref.blobSha256) {
               affectedSha.add(ref.blobSha256)
             }
-            const next: MemoryMediaRefRecord = {
+            refsToUpdate.push({
               ...ref,
               deletedAt: nowIso,
               updatedAt: nowIso
-            }
-            await requestToPromise(refStore.put(next))
-            releasedRefs += 1
+            })
           }
+        }
+        if (refsToUpdate.length > 0) {
+          await Promise.all(refsToUpdate.map(next => requestToPromise(refStore.put(next))))
+          releasedRefs = refsToUpdate.length
         }
 
         let deletedBlobs = 0

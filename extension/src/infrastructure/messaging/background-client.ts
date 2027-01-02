@@ -58,6 +58,8 @@ import type {
   SearchVaultItemsMessage,
   GetMemoryItemMessage,
   DeleteMemoryItemMessage,
+  DeleteMemoryItemsBatchMessage,
+  DeleteMemoryItemsBatchSuccessResponse,
   BumpMemoryVaultRevisionSuccessResponse,
   UpdateMemoryTitleMessage,
   CompleteManualExcerptTitleMessage,
@@ -429,6 +431,15 @@ export async function deleteMemoryItem(
   payload: DeleteMemoryItemMessage['payload']
 ): Promise<MemoryBackgroundResponse> {
   return callBackground('DELETE_MEMORY_ITEM', payload) as Promise<MemoryBackgroundResponse>
+}
+
+/** 批量软删 MemoryItem（分块单事务；书签先批量写墓碑再软删）。 */
+export async function deleteMemoryItemsBatch(
+  payload: DeleteMemoryItemsBatchMessage['payload']
+): Promise<DeleteMemoryItemsBatchSuccessResponse | MemoryItemErrorResponse> {
+  return callBackground('DELETE_MEMORY_ITEMS_BATCH', payload) as Promise<
+    DeleteMemoryItemsBatchSuccessResponse | MemoryItemErrorResponse
+  >
 }
 
 /**

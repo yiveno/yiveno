@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   addChromeBookmarkDeleteTombstone,
+  addChromeBookmarkDeleteTombstones,
   clearChromeBookmarkDeleteTombstones,
   readChromeBookmarkDeleteTombstoneIds
 } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -114,5 +115,17 @@ describe('chrome-bookmark-delete-tombstone-storage', () => {
     expect(chromeMock.__store[CHROME_BOOKMARK_TOMBSTONE_STORAGE_KEY]).toEqual({
       byOwner: { [OWNER_A]: ['legacy-1', 'legacy-2'] }
     })
+  })
+
+  it('addChromeBookmarkDeleteTombstones 批量去重单次 RMW 写入', async () => {
+    vi.mocked(chrome.storage.local.get).mockClear()
+    vi.mocked(chrome.storage.local.set).mockClear()
+
+    await addChromeBookmarkDeleteTombstones(['bm-1', 'bm-2', 'bm-1', '  ', 'bm-3'], OWNER_A)
+
+    expect(chrome.storage.local.get).toHaveBeenCalledTimes(1)
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(1)
+    const ids = await readChromeBookmarkDeleteTombstoneIds(OWNER_A)
+    expect([...ids].sort()).toEqual(['bm-1', 'bm-2', 'bm-3'])
   })
 })

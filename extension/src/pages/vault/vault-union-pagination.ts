@@ -100,20 +100,43 @@ export function removeItemFromVaultUnionState(
   state: VaultUnionPaginationState,
   id: string
 ): VaultUnionPaginationState {
-  const target = state.items.find(item => item.id === id)
-  if (!target) {
+  return removeItemsFromVaultUnionState(state, [id])
+}
+
+/** 本地批量移除（O(N) 一次过滤并收敛计数，避免批删时 O(N*M) 逐条重建数组）。 */
+export function removeItemsFromVaultUnionState(
+  state: VaultUnionPaginationState,
+  ids: readonly string[]
+): VaultUnionPaginationState {
+  if (ids.length === 0) {
     return state
   }
+  const idSet = new Set(ids)
+  let removedLoadedCount = 0
+  let removedLoadedExcerpts = 0
+  const nextItems: MemoryItem[] = []
+  for (const item of state.items) {
+    if (idSet.has(item.id)) {
+      removedLoadedCount += 1
+      if (item.type === 'text_excerpt') {
+        removedLoadedExcerpts += 1
+      }
+    } else {
+      nextItems.push(item)
+    }
+  }
+  if (removedLoadedCount === 0) {
+    return state
+  }
+  const nextTotal = Math.max(0, state.total - removedLoadedCount)
   const nextSelectableCount =
     state.selectableExcerptCount === null
       ? null
-      : target.type === 'text_excerpt'
-        ? Math.max(0, state.selectableExcerptCount - 1)
-        : state.selectableExcerptCount
+      : Math.max(0, state.selectableExcerptCount - removedLoadedExcerpts)
   return {
     ...state,
-    items: state.items.filter(item => item.id !== id),
-    total: Math.max(0, state.total - 1),
+    items: nextItems,
+    total: nextTotal,
     selectableExcerptCount: nextSelectableCount
   }
 }

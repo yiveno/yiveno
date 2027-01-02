@@ -32,8 +32,12 @@ import {
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_UPDATED,
+  MEMORY_ITEM_SOFT_DELETE_BATCH_CHUNK_SIZE,
   MEMORY_ITEM_STORE,
+  MEMORY_MEDIA_REF_INDEX_BY_OWNER,
   MEMORY_MEDIA_REF_STORE,
+  MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
+  MEMORY_REGION_PREVIEW_STORE,
   SAVED_AT_BACKFILL_BATCH_SIZE,
   SAVED_AT_BACKFILL_META_STORE,
   SAVED_AT_BACKFILL_SCHEMA_VERSION
@@ -69,7 +73,10 @@ import { reconcilePendingVaultPurgeAfterOwnerWrite } from '@/infrastructure/iden
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryUrlRevision } from '@/infrastructure/memory/memory-url-revision'
-import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
+import {
+  addChromeBookmarkDeleteTombstones,
+  readChromeBookmarkDeleteTombstoneIds
+} from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import {
   extractDocumentIndexTokens,
   sameTokenSet
@@ -404,6 +411,30 @@ export interface CreateTextExcerptsBatchOptions {
   localProfileId?: string
   dedupeMap?: Map<string, MemoryItem>
   deferSideEffects?: boolean
+}
+
+export interface SoftDeleteManyOptions {
+  ownerId?: string
+  /** 单块软删条数（默认 MEMORY_ITEM_SOFT_DELETE_BATCH_CHUNK_SIZE=200）。 */
+  chunkSize?: number
+  /**
+   * 跨分块批量删除总条数提示（例如 UI 按 150–200 分块调 DELETE_MEMORY_ITEMS_BATCH 时传入总条数），
+   * 用于决定倒排是否走 markDirty 延后重建而非逐块增量 diff。
+   */
+  totalCountHint?: number
+  /** 为 true 时对书签先批量单次 RMW 写 Chrome 墓碑再软删（墓碑写失败则书签记入 failedIds 不软删）。 */
+  writeBookmarkTombstones?: boolean
+  /** 为 true 时在存在框选裁剪数据时按块批量删 region_previews（无数据时不开事务）。 */
+  deleteRegionPreviews?: boolean
+}
+
+export interface SoftDeleteManyResult {
+  deletedIds: string[]
+  notFoundIds: string[]
+  failedIds: string[]
+  newlyDeletedCount: number
+  hasDeletedExcerpt: boolean
+  hasDeletedBookmark: boolean
 }
 
 const DREAMING_DUPLICATE_GROUP_BATCH_CHUNK_SIZE = 2000
@@ -1475,39 +1506,372 @@ export class MemoryItemRepository {
     return this.put(updated)
   }
 
-  /** 软删除 MemoryItem（摘录同步剥离原位锚点，避免墓碑残留）。 */
-  async softDelete(id: string): Promise<MemoryItem | null> {
-    const ownerId = await getCurrentOwnerId()
-    const existing = await this.getById(id, ownerId, { includeDeleted: true })
+  /** 构造已软删的 MemoryItem 副本（摘录同步剥离原位锚点，规范化 savedAt/dedupeSourceKey，免二次 Zod parse）。 */
+  private buildSoftDeletedItem(existing: MemoryItem, nowIso: string): MemoryItem {
+    const savedAt = existing.savedAt ?? resolveNormalizedSavedAt(existing)
+    if (existing.type === 'text_excerpt') {
+      const { anchor: _dropAnchor, ...restPayload } = existing.payload
+      const dedupeSourceKey =
+        restPayload.dedupeSourceKey ?? getTextExcerptSourceIdentity(restPayload)
+      return {
+        ...existing,
+        payload: {
+          ...restPayload,
+          dedupeSourceKey
+        },
+        savedAt,
+        deletedAt: nowIso,
+        updatedAt: nowIso
+      }
+    }
+    return {
+      ...existing,
+      savedAt,
+      deletedAt: nowIso,
+      updatedAt: nowIso
+    }
+  }
+
+  /** 单次只读探测 owner 是否存在任意媒体 refs / 框选裁剪（无则跳过对应 readwrite 事务）。 */
+  private async probeOwnerMediaAndRegionPreviews(
+    ownerId: string,
+    includeRegionPreviews: boolean
+  ): Promise<{ hasMediaRefs: boolean; hasRegionPreviews: boolean }> {
+    const stores = includeRegionPreviews
+      ? [MEMORY_MEDIA_REF_STORE, MEMORY_REGION_PREVIEW_STORE]
+      : [MEMORY_MEDIA_REF_STORE]
+    return indexedDBManager.withTransaction(stores, 'readonly', async transaction => {
+      const mediaCount = await requestToPromise(
+        transaction
+          .objectStore(MEMORY_MEDIA_REF_STORE)
+          .index(MEMORY_MEDIA_REF_INDEX_BY_OWNER)
+          .count(ownerId)
+      )
+      const regionCount = includeRegionPreviews
+        ? await requestToPromise(
+            transaction
+              .objectStore(MEMORY_REGION_PREVIEW_STORE)
+              .index(MEMORY_REGION_PREVIEW_INDEX_BY_OWNER)
+              .count(ownerId)
+          )
+        : 0
+      return {
+        hasMediaRefs: typeof mediaCount === 'number' && mediaCount > 0,
+        hasRegionPreviews: typeof regionCount === 'number' && regionCount > 0
+      }
+    })
+  }
+
+  /** 软删除 MemoryItem（摘录同步剥离原位锚点，避免墓碑残留；支持透传 existing 收口重复读）。 */
+  async softDelete(id: string, options?: { existing?: MemoryItem }): Promise<MemoryItem | null> {
+    const existing =
+      options?.existing ??
+      (await this.getById(id, await getCurrentOwnerId(), { includeDeleted: true }))
     if (!existing) {
       return null
     }
+    const ownerId = existing.ownerId
     if (existing.deletedAt != null) {
       return existing
     }
 
     const now = new Date().toISOString()
-    const deleted: MemoryItem =
-      existing.type === 'text_excerpt' && existing.payload.anchor !== undefined
-        ? {
-            ...existing,
-            payload: (() => {
-              const { anchor: _dropAnchor, ...rest } = existing.payload
-              return rest
-            })(),
-            deletedAt: now,
-            updatedAt: now
-          }
-        : {
-            ...existing,
-            deletedAt: now,
-            updatedAt: now
-          }
+    const deleted = this.buildSoftDeletedItem(existing, now)
 
-    const persisted = await this.put(deleted)
+    const persisted = await this.put(deleted, { previous: existing })
     // 软删即释放媒体（共享 blob 引用计数归零才物理删）
     await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, [id])
     return persisted
+  }
+
+  /**
+   * 批量软删 MemoryItem（分块 100–200 条，单事务读写 memory_items，批内 ownerId 只取一次）。
+   * - 倒排：总量超 KEYWORD_INDEX_PUT_MANY_INCREMENTAL_MAX 走 markDirty 延后重建；小批 applyItemTokenDiffs 一把清；
+   * - 媒体 / 框选裁剪：无数据时不开 readwrite 事务；有数据时整块批量清理；
+   * - 书签墓碑（writeBookmarkTombstones=true）：先批量单次 RMW 写墓碑再软删，墓碑写失败则书签保持未删并记入 failedIds。
+   */
+  async softDeleteMany(
+    ids: readonly string[],
+    options: SoftDeleteManyOptions = {}
+  ): Promise<SoftDeleteManyResult> {
+    const uniqueIds = [...new Set(ids.map(id => id.trim()).filter(Boolean))]
+    if (uniqueIds.length === 0) {
+      return {
+        deletedIds: [],
+        notFoundIds: [],
+        failedIds: [],
+        newlyDeletedCount: 0,
+        hasDeletedExcerpt: false,
+        hasDeletedBookmark: false
+      }
+    }
+
+    await this.ensureReady()
+    const ownerId = options.ownerId ?? (await getCurrentOwnerId())
+    const rawChunkSize = options.chunkSize ?? MEMORY_ITEM_SOFT_DELETE_BATCH_CHUNK_SIZE
+    const chunkSize = Number.isFinite(rawChunkSize)
+      ? Math.max(1, Math.min(MEMORY_ITEM_SOFT_DELETE_BATCH_CHUNK_SIZE, Math.trunc(rawChunkSize)))
+      : MEMORY_ITEM_SOFT_DELETE_BATCH_CHUNK_SIZE
+    const effectiveTotal = Math.max(uniqueIds.length, options.totalCountHint ?? 0)
+    const useDirtyRebuild = effectiveTotal > KEYWORD_INDEX_PUT_MANY_INCREMENTAL_MAX
+    const writeBookmarkTombstones = options.writeBookmarkTombstones === true
+    const deleteRegionPreviews = options.deleteRegionPreviews === true
+
+    const { hasMediaRefs, hasRegionPreviews } = await this.probeOwnerMediaAndRegionPreviews(
+      ownerId,
+      deleteRegionPreviews
+    )
+
+    const deletedIds: string[] = []
+    const notFoundIds: string[] = []
+    const failedIds: string[] = []
+    let newlyDeletedCount = 0
+    let hasDeletedExcerpt = false
+    let hasDeletedBookmark = false
+    const incrementalTokenDiffs: Array<{
+      itemId: string
+      previousTokens: string[]
+      nextTokens: string[]
+    }> = []
+
+    type PendingDeleteEntry = { previous: MemoryItem; next: MemoryItem }
+    type PendingBookmarkEntry = PendingDeleteEntry & { chromeBookmarkId: string }
+
+    for (let offset = 0; offset < uniqueIds.length; offset += chunkSize) {
+      const chunkIds = uniqueIds.slice(offset, offset + chunkSize)
+      const now = new Date().toISOString()
+      const chunkNewlyDeleted: PendingDeleteEntry[] = []
+      const needsTombstoneBookmarks: PendingBookmarkEntry[] = []
+
+      try {
+        const chunkOutcome = await indexedDBManager.withTransaction(
+          MEMORY_ITEM_STORE,
+          'readwrite',
+          async transaction => {
+            const store = transaction.objectStore(MEMORY_ITEM_STORE)
+            const raws = await Promise.all(chunkIds.map(id => requestToPromise(store.get(id))))
+            const toPutNow: PendingDeleteEntry[] = []
+            const chunkNotFound: string[] = []
+            const chunkAlreadyDeleted: string[] = []
+            const chunkBookmarks: PendingBookmarkEntry[] = []
+
+            for (let i = 0; i < chunkIds.length; i += 1) {
+              const id = chunkIds[i]!
+              const existing = safeParseMemoryItem(raws[i])
+              if (!existing || existing.ownerId !== ownerId) {
+                chunkNotFound.push(id)
+                continue
+              }
+              if (existing.deletedAt != null) {
+                chunkAlreadyDeleted.push(id)
+                continue
+              }
+              const next = this.buildSoftDeletedItem(existing, now)
+              if (
+                writeBookmarkTombstones &&
+                existing.type === 'bookmark' &&
+                existing.payload.chromeBookmarkId
+              ) {
+                chunkBookmarks.push({
+                  previous: existing,
+                  next,
+                  chromeBookmarkId: existing.payload.chromeBookmarkId
+                })
+              } else {
+                toPutNow.push({ previous: existing, next })
+              }
+            }
+
+            if (toPutNow.length > 0) {
+              await Promise.all(toPutNow.map(entry => requestToPromise(store.put(entry.next))))
+            }
+
+            return {
+              toPutNow,
+              chunkNotFound,
+              chunkAlreadyDeleted,
+              chunkBookmarks
+            }
+          }
+        )
+
+        notFoundIds.push(...chunkOutcome.chunkNotFound)
+        deletedIds.push(...chunkOutcome.chunkAlreadyDeleted)
+        chunkNewlyDeleted.push(...chunkOutcome.toPutNow)
+        needsTombstoneBookmarks.push(...chunkOutcome.chunkBookmarks)
+      } catch {
+        // 整块事务失败时回退逐条读改写，保证单条失败隔离不整块回滚
+        for (const id of chunkIds) {
+          try {
+            const singleOutcome = await indexedDBManager.withTransaction(
+              MEMORY_ITEM_STORE,
+              'readwrite',
+              async transaction => {
+                const store = transaction.objectStore(MEMORY_ITEM_STORE)
+                const existing = safeParseMemoryItem(await requestToPromise(store.get(id)))
+                if (!existing || existing.ownerId !== ownerId) {
+                  return { status: 'not_found' as const }
+                }
+                if (existing.deletedAt != null) {
+                  return { status: 'already_deleted' as const }
+                }
+                const next = this.buildSoftDeletedItem(existing, now)
+                if (
+                  writeBookmarkTombstones &&
+                  existing.type === 'bookmark' &&
+                  existing.payload.chromeBookmarkId
+                ) {
+                  return {
+                    status: 'bookmark' as const,
+                    entry: {
+                      previous: existing,
+                      next,
+                      chromeBookmarkId: existing.payload.chromeBookmarkId
+                    }
+                  }
+                }
+                await requestToPromise(store.put(next))
+                return { status: 'deleted' as const, entry: { previous: existing, next } }
+              }
+            )
+            if (singleOutcome.status === 'not_found') {
+              notFoundIds.push(id)
+            } else if (singleOutcome.status === 'already_deleted') {
+              deletedIds.push(id)
+            } else if (singleOutcome.status === 'bookmark') {
+              needsTombstoneBookmarks.push(singleOutcome.entry)
+            } else {
+              chunkNewlyDeleted.push(singleOutcome.entry)
+            }
+          } catch {
+            failedIds.push(id)
+          }
+        }
+      }
+
+      // 书签：先批量单次 RMW 写墓碑，成功后再单事务批量软删；墓碑写失败绝不软删
+      if (needsTombstoneBookmarks.length > 0) {
+        let tombstoneOk = false
+        try {
+          await addChromeBookmarkDeleteTombstones(
+            needsTombstoneBookmarks.map(entry => entry.chromeBookmarkId),
+            ownerId
+          )
+          tombstoneOk = true
+        } catch {
+          for (const entry of needsTombstoneBookmarks) {
+            failedIds.push(entry.next.id)
+          }
+        }
+
+        if (tombstoneOk) {
+          try {
+            await indexedDBManager.withTransaction(
+              MEMORY_ITEM_STORE,
+              'readwrite',
+              async transaction => {
+                const store = transaction.objectStore(MEMORY_ITEM_STORE)
+                await Promise.all(
+                  needsTombstoneBookmarks.map(entry => requestToPromise(store.put(entry.next)))
+                )
+              }
+            )
+            chunkNewlyDeleted.push(...needsTombstoneBookmarks)
+          } catch {
+            for (const entry of needsTombstoneBookmarks) {
+              try {
+                await indexedDBManager.withTransaction(
+                  MEMORY_ITEM_STORE,
+                  'readwrite',
+                  async transaction => {
+                    await requestToPromise(
+                      transaction.objectStore(MEMORY_ITEM_STORE).put(entry.next)
+                    )
+                  }
+                )
+                chunkNewlyDeleted.push(entry)
+              } catch {
+                failedIds.push(entry.next.id)
+              }
+            }
+          }
+        }
+      }
+
+      if (chunkNewlyDeleted.length > 0) {
+        const chunkNewlyDeletedIds: string[] = []
+        for (const entry of chunkNewlyDeleted) {
+          deletedIds.push(entry.next.id)
+          chunkNewlyDeletedIds.push(entry.next.id)
+          newlyDeletedCount += 1
+          if (entry.next.type === 'text_excerpt') {
+            hasDeletedExcerpt = true
+          } else if (entry.next.type === 'bookmark') {
+            hasDeletedBookmark = true
+          }
+          if (!useDirtyRebuild) {
+            const previousTokens = extractDocumentIndexTokens(entry.previous)
+            if (previousTokens.length > 0) {
+              incrementalTokenDiffs.push({
+                itemId: entry.previous.id,
+                previousTokens,
+                nextTokens: []
+              })
+            }
+          }
+        }
+
+        if (hasMediaRefs) {
+          await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, chunkNewlyDeletedIds)
+        }
+        if (hasRegionPreviews) {
+          try {
+            await regionPreviewRepository.deleteManyByMemoryItemIds(chunkNewlyDeletedIds, ownerId)
+          } catch (error) {
+            logger.warn('RegionPreview', '批量删除条目后清框选裁剪失败', error)
+          }
+        }
+      }
+    }
+
+    if (newlyDeletedCount > 0) {
+      bumpMemoryUrlRevision()
+      reconcilePendingVaultPurgeAfterOwnerWrite(ownerId)
+
+      try {
+        if (useDirtyRebuild) {
+          await keywordIndexRepository.markDirty(ownerId)
+        } else if (incrementalTokenDiffs.length > 0) {
+          const applied = await keywordIndexRepository.applyItemTokenDiffs({
+            ownerId,
+            diffs: incrementalTokenDiffs
+          })
+          if (!applied.applied) {
+            await keywordIndexRepository.markDirty(ownerId)
+          }
+        }
+      } catch (error) {
+        logger.warn('Memory', '批量软删倒排索引更新失败（标 dirty 待重建）', {
+          ownerId,
+          newlyDeletedCount,
+          error: error instanceof Error ? error.message : String(error)
+        })
+        try {
+          await keywordIndexRepository.markDirty(ownerId)
+        } catch {
+          // best effort
+        }
+      }
+    }
+
+    return {
+      deletedIds,
+      notFoundIds,
+      failedIds,
+      newlyDeletedCount,
+      hasDeletedExcerpt,
+      hasDeletedBookmark
+    }
   }
 
   /**
@@ -2932,11 +3296,17 @@ export class MemoryItemRepository {
     return deleted
   }
 
-  private async put(item: MemoryItem): Promise<MemoryItem> {
+  private async put(
+    item: MemoryItem,
+    options?: { previous?: MemoryItem | null }
+  ): Promise<MemoryItem> {
     await this.ensureReady()
     const validated = normalizeMemoryItemForPersist(item)
 
-    const previous = await this.getById(validated.id, validated.ownerId, { includeDeleted: true })
+    const previous =
+      options?.previous !== undefined
+        ? options.previous
+        : await this.getById(validated.id, validated.ownerId, { includeDeleted: true })
 
     await indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readwrite', async transaction => {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)

@@ -52,6 +52,8 @@ import {
   memoryItemRepository,
   type ListMemoryItemsOptions,
   type MemoryItemRepository,
+  type SoftDeleteManyOptions,
+  type SoftDeleteManyResult,
   type UpsertBookmarkFromChromeResult
 } from '@/infrastructure/indexeddb/memory-item-repository'
 import { scheduleDebouncedExcerptCloudSync } from '@/infrastructure/sync/memory-cloud-sync-trigger'
@@ -492,14 +494,28 @@ export class MemoryItemService {
     return this.repository.getById(id)
   }
 
-  /** 软删除 MemoryItem。 */
-  async softDelete(id: string): Promise<MemoryItem | null> {
-    const item = await this.repository.softDelete(id)
+  /** 软删除 MemoryItem（支持透传 existing 收口重复读）。 */
+  async softDelete(id: string, options?: { existing?: MemoryItem }): Promise<MemoryItem | null> {
+    const item = options
+      ? await this.repository.softDelete(id, options)
+      : await this.repository.softDelete(id)
     // 仅摘录上云；书签软删不触发云增量
     if (item?.type === 'text_excerpt') {
       scheduleDebouncedExcerptCloudSync()
     }
     return item
+  }
+
+  /** 批量软删除 MemoryItem（分块单事务；有摘录被删时防抖触发一次云同步）。 */
+  async softDeleteMany(
+    ids: readonly string[],
+    options?: SoftDeleteManyOptions
+  ): Promise<SoftDeleteManyResult> {
+    const result = await this.repository.softDeleteMany(ids, options)
+    if (result.hasDeletedExcerpt) {
+      scheduleDebouncedExcerptCloudSync()
+    }
+    return result
   }
 
   /**

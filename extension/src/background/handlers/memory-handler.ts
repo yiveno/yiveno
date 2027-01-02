@@ -35,6 +35,7 @@ import {
   parseCaptureManualTextExcerptPayload,
   parseCaptureTextExcerptPayload,
   parseDeleteMemoryItemPayload,
+  parseDeleteMemoryItemsBatchPayload,
   parseGetMemoryItemPayload,
   parseGetPagePreviewPayload,
   parseGetRegionPreviewPayload,
@@ -580,7 +581,7 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
       await addChromeBookmarkDeleteTombstone(existing.payload.chromeBookmarkId)
     }
 
-    const item = await memoryItemService.softDelete(input.id)
+    const item = await memoryItemService.softDelete(input.id, { existing })
     if (!item) {
       flowOk('Memory', '删除条目', startedAt, { id: input.id, found: false })
       return toErrorResponse('MEMORY_NOT_FOUND')
@@ -605,6 +606,49 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
     return { ok: true, item }
   } catch (error) {
     flowFail('Memory', '删除条目', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 批量软删 MemoryItem（分块单事务；书签先批量写墓碑再软删；批内可抑制 vaultRevision bump）。 */
+export async function handleDeleteMemoryItemsBatch(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '批量删除条目')
+  try {
+    const input = parseDeleteMemoryItemsBatchPayload(payload)
+    const result = await memoryItemService.softDeleteMany(input.ids, {
+      ...optionalProp('totalCountHint', input.totalCountHint),
+      writeBookmarkTombstones: true,
+      deleteRegionPreviews: true
+    })
+
+    if (result.newlyDeletedCount > 0) {
+      invalidateBookmarkSyncAlignmentCache()
+      invalidateBookmarkVaultTreeOnChromeChange()
+      if (input.suppressVaultRevisionBump !== true) {
+        void bumpMemoryVaultRevision().catch(error => {
+          logger.warn('Memory', '库修订信号更新失败', error)
+        })
+      }
+    }
+
+    flowOk('Memory', '批量删除条目', startedAt, {
+      requested: input.ids.length,
+      deleted: result.deletedIds.length,
+      newlyDeleted: result.newlyDeletedCount,
+      notFound: result.notFoundIds.length,
+      failed: result.failedIds.length,
+      suppressVaultRevisionBump: input.suppressVaultRevisionBump === true
+    })
+    return {
+      ok: true,
+      deletedIds: result.deletedIds,
+      notFoundIds: result.notFoundIds,
+      failedIds: result.failedIds
+    }
+  } catch (error) {
+    flowFail('Memory', '批量删除条目', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

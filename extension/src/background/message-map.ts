@@ -55,6 +55,7 @@ import {
   parseCaptureTextExcerptPayload,
   parseCompleteManualExcerptTitlePayload,
   parseDeleteMemoryItemPayload,
+  parseDeleteMemoryItemsBatchPayload,
   parseDeleteNoteEntryPayload,
   parseExportDetailExportPayload,
   parseGetExcerptMediaRepairInventoryPayload,
@@ -174,6 +175,7 @@ import {
   handleCompleteManualExcerptTitle,
   handleBumpMemoryVaultRevision,
   handleDeleteMemoryItem,
+  handleDeleteMemoryItemsBatch,
   handleDeleteNoteEntry,
   handleExportDetailExport,
   handleGetExcerptMediaRepairInventory,
@@ -527,6 +529,12 @@ export const MESSAGE_MAP: Record<string, MessageMapEntry> = {
     'DELETE_MEMORY_ITEM',
     schemaFromParse(parseDeleteMemoryItemPayload),
     async payload => handleDeleteMemoryItem(payload as Parameters<typeof handleDeleteMemoryItem>[0])
+  ),
+  DELETE_MEMORY_ITEMS_BATCH: entry(
+    'DELETE_MEMORY_ITEMS_BATCH',
+    schemaFromParse(parseDeleteMemoryItemsBatchPayload),
+    async payload =>
+      handleDeleteMemoryItemsBatch(payload as Parameters<typeof handleDeleteMemoryItemsBatch>[0])
   ),
   BUMP_MEMORY_VAULT_REVISION: entry('BUMP_MEMORY_VAULT_REVISION', noPayloadSchema, async () =>
     handleBumpMemoryVaultRevision()

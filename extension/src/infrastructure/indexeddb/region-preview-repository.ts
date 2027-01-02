@@ -178,6 +178,72 @@ export class RegionPreviewRepository {
     )
   }
 
+  /** 快速判断指定 owner 是否有任意框选裁剪（只读 count，0 行时可避免开 readwrite 事务）。 */
+  async hasAnyByOwner(ownerId: string): Promise<boolean> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_REGION_PREVIEW_STORE,
+      'readonly',
+      async transaction => {
+        const count = await requestToPromise(
+          transaction
+            .objectStore(MEMORY_REGION_PREVIEW_STORE)
+            .index(MEMORY_REGION_PREVIEW_INDEX_BY_OWNER)
+            .count(ownerId)
+        )
+        return typeof count === 'number' && count > 0
+      }
+    )
+  }
+
+  /** 批量删除指定条目的框选裁剪（单事务；无预览时不开 readwrite 事务）。 */
+  async deleteManyByMemoryItemIds(
+    memoryItemIds: readonly string[],
+    ownerId?: string
+  ): Promise<number> {
+    const uniqueIds = [...new Set(memoryItemIds.map(id => id.trim()).filter(Boolean))]
+    if (uniqueIds.length === 0) {
+      return 0
+    }
+    await this.ensureReady()
+    if (ownerId) {
+      const hasAny = await this.hasAnyByOwner(ownerId)
+      if (!hasAny) {
+        return 0
+      }
+    }
+    return indexedDBManager.withTransaction(
+      MEMORY_REGION_PREVIEW_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_REGION_PREVIEW_STORE)
+        const idSet = new Set(uniqueIds)
+        if (ownerId) {
+          const existingKeys = (await requestToPromise(
+            store.index(MEMORY_REGION_PREVIEW_INDEX_BY_OWNER).getAllKeys(ownerId)
+          )) as IDBValidKey[]
+          const matching = existingKeys.filter(key => idSet.has(String(key)))
+          if (matching.length === 0) {
+            return 0
+          }
+          await Promise.all(matching.map(key => requestToPromise(store.delete(key))))
+          return matching.length
+        }
+        let deleted = 0
+        await Promise.all(
+          uniqueIds.map(async id => {
+            const existing = await requestToPromise(store.get(id))
+            if (existing) {
+              await requestToPromise(store.delete(id))
+              deleted += 1
+            }
+          })
+        )
+        return deleted
+      }
+    )
+  }
+
   /** 盘点门闸：该 owner 框选裁剪行数。 */
   async countByOwner(ownerId: string): Promise<number> {
     await this.ensureReady()

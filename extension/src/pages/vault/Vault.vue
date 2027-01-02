@@ -44,7 +44,7 @@ import {
   applyVaultUnionFirstPage,
   canLoadMoreVaultUnionPage,
   createEmptyVaultUnionPaginationState,
-  removeItemFromVaultUnionState,
+  removeItemsFromVaultUnionState,
   VAULT_UNION_PAGE_LIMIT
 } from '@/pages/vault/vault-union-pagination'
 import {
@@ -81,6 +81,7 @@ import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
   bumpMemoryVaultRevisionSignal,
   deleteMemoryItem,
+  deleteMemoryItemsBatch,
   ensureChromeBookmarksImportedMessage,
   fetchBookmarkVaultTree,
   fetchChromeBookmarkImportStatus,
@@ -2084,26 +2085,42 @@ const deleteConfirmBody = computed(() =>
 
 const deleteConfirmLabel = computed(() => t('vault_batch_delete'))
 
-/** 从本地平铺列表静默移除一行（删成功 / NOT_FOUND）。 */
-function removeExcerptRowLocally(id: string): void {
-  items.value = items.value.filter(item => item.id !== id)
-  listTotal.value = Math.max(0, listTotal.value - 1)
+/** 从本地平铺列表静默批量移除多行（O(N) 一次收敛，避免大批量逐条重建数组）。 */
+function removeExcerptRowsLocally(ids: readonly string[]): void {
+  if (ids.length === 0) {
+    return
+  }
+  const idSet = new Set(ids)
+  items.value = items.value.filter(item => !idSet.has(item.id))
+  listTotal.value = Math.max(0, listTotal.value - idSet.size)
   rebuildListRows()
   if (isAllBrowseMode.value) {
-    unionPageState.value = removeItemFromVaultUnionState(unionPageState.value, id)
+    unionPageState.value = removeItemsFromVaultUnionState(unionPageState.value, ids)
   }
   if (fetchedMatchingSelectableIds.value) {
-    fetchedMatchingSelectableIds.value = fetchedMatchingSelectableIds.value.filter(x => x !== id)
+    fetchedMatchingSelectableIds.value = fetchedMatchingSelectableIds.value.filter(
+      x => !idSet.has(x)
+    )
   }
-  if (selectedDetailExportIds.value.has(id)) {
-    const next = new Set(selectedDetailExportIds.value)
-    next.delete(id)
-    selectedDetailExportIds.value = next
+  let selectionChanged = false
+  const nextSelected = new Set(selectedDetailExportIds.value)
+  for (const id of idSet) {
+    if (nextSelected.delete(id)) {
+      selectionChanged = true
+    }
+  }
+  if (selectionChanged) {
+    selectedDetailExportIds.value = nextSelected
     bumpDetailExportSelectionRevision()
   }
-  if (bookmarkExportableIds.value.includes(id)) {
-    bookmarkExportableIds.value = bookmarkExportableIds.value.filter(x => x !== id)
+  if (bookmarkExportableIds.value.some(x => idSet.has(x))) {
+    bookmarkExportableIds.value = bookmarkExportableIds.value.filter(x => !idSet.has(x))
   }
+}
+
+/** 从本地平铺列表静默移除一行（删成功 / NOT_FOUND）。 */
+function removeExcerptRowLocally(id: string): void {
+  removeExcerptRowsLocally([id])
 }
 
 function findVaultShredRowEls(id: string): { slotEl: HTMLElement; cardEl: HTMLElement } | null {
@@ -2258,9 +2275,35 @@ async function confirmDeleteMemoryItem() {
             return 'fail'
           }
         },
+        deleteBatch: async (chunkIds, totalCountHint) => {
+          try {
+            const response = await deleteMemoryItemsBatch({
+              ids: [...chunkIds],
+              ...(isMultiBatch ? { suppressVaultRevisionBump: true } : {}),
+              totalCountHint
+            })
+            if (!response.ok) {
+              return { deletedIds: [], notFoundIds: [], failedIds: [...chunkIds] }
+            }
+            if (
+              isMultiBatch &&
+              (response.deletedIds.length > 0 || response.notFoundIds.length > 0)
+            ) {
+              batchNeedsRevisionBump = true
+            }
+            return {
+              deletedIds: response.deletedIds,
+              notFoundIds: response.notFoundIds,
+              failedIds: response.failedIds
+            }
+          } catch {
+            return { deletedIds: [], notFoundIds: [], failedIds: [...chunkIds] }
+          }
+        },
         findRowEls: findVaultShredRowEls,
         getScrollRoot: getVaultShredScrollRoot,
         removeLocally: removeExcerptRowLocally,
+        removeLocallyBatch: removeExcerptRowsLocally,
         markFailed: markVaultShredFailed,
         onProgress: (done, total, failCount) => {
           batchDeleteProgressDone.value = done

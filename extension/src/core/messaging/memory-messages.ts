@@ -145,6 +145,14 @@ const deleteMemoryItemPayloadSchema = z.object({
   suppressVaultRevisionBump: z.boolean().optional()
 })
 
+const deleteMemoryItemsBatchPayloadSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(2000),
+  /** 批删分块期间抑制 vaultRevision bump；批末由 BUMP_MEMORY_VAULT_REVISION 统一一次。 */
+  suppressVaultRevisionBump: z.boolean().optional(),
+  /** 总批删条数提示（用于倒排大批量 markDirty 延后重建阈值判定）。 */
+  totalCountHint: z.number().int().positive().max(100_000).optional()
+})
+
 /** 手动重试单张摘录媒体图（failed → pending → 踢队列）。 */
 const retryExcerptMediaRefPayloadSchema = z.object({
   /** refs 表主键 ``ownerId\0memoryItemId\0refKey`` */
@@ -383,6 +391,13 @@ export type DeleteMemoryItemMessage = {
   payload: z.infer<typeof deleteMemoryItemPayloadSchema>
 }
 
+/** 批量软删 MemoryItem（分块单事务 + 倒排阈值延后重建；书签先批量墓碑再软删）。 */
+export type DeleteMemoryItemsBatchMessage = {
+  scope: BackgroundMessageScope
+  type: 'DELETE_MEMORY_ITEMS_BATCH'
+  payload: z.infer<typeof deleteMemoryItemsBatchPayloadSchema>
+}
+
 /** 批删收尾：统一 bump 一次 vaultRevision（触发盘点/面板刷新）。 */
 export type BumpMemoryVaultRevisionMessage = {
   scope: BackgroundMessageScope
@@ -552,6 +567,7 @@ export type MemoryBackgroundMessage =
   | ListAutoExtractIndexMessage
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
+  | DeleteMemoryItemsBatchMessage
   | BumpMemoryVaultRevisionMessage
   | UpdateMemoryNoteMessage
   | UpdateMemoryTitleMessage
@@ -760,6 +776,14 @@ export type ClearPagePreviewCacheSuccessResponse = {
   cleared: number
 }
 
+/** 批量软删成功响应（含每条归类，供 UI 进度更新与失败项重试）。 */
+export type DeleteMemoryItemsBatchSuccessResponse = {
+  ok: true
+  deletedIds: string[]
+  notFoundIds: string[]
+  failedIds: string[]
+}
+
 /** 批删收尾 bump vaultRevision。 */
 export type BumpMemoryVaultRevisionSuccessResponse = {
   ok: true
@@ -820,6 +844,7 @@ export type MemoryBackgroundResponse =
   | CancelExcerptMediaRepairSuccessResponse
   | GetMemoryMediaUsageSuccessResponse
   | ClearPagePreviewCacheSuccessResponse
+  | DeleteMemoryItemsBatchSuccessResponse
   | BumpMemoryVaultRevisionSuccessResponse
   | CompleteManualExcerptTitleSuccessResponse
   | MemoryItemErrorResponse
@@ -868,6 +893,10 @@ export function parseGetMemoryItemPayload(value: unknown) {
 
 export function parseDeleteMemoryItemPayload(value: unknown) {
   return deleteMemoryItemPayloadSchema.parse(value)
+}
+
+export function parseDeleteMemoryItemsBatchPayload(value: unknown) {
+  return deleteMemoryItemsBatchPayloadSchema.parse(value)
 }
 
 export function parseUpdateMemoryNotePayload(value: unknown) {

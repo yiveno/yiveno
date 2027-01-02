@@ -62,24 +62,35 @@ export async function readChromeBookmarkDeleteTombstoneIds(
   return ids
 }
 
+/** 将多个 chromeBookmarkId 批量记入当前（或指定）owner 墓碑（单次 chrome.storage RMW，幂等）。 */
+export async function addChromeBookmarkDeleteTombstones(
+  chromeBookmarkIds: readonly string[],
+  ownerId?: string
+): Promise<void> {
+  const uniqueIds = [...new Set(chromeBookmarkIds.map(id => id.trim()).filter(Boolean))]
+  if (uniqueIds.length === 0) {
+    return
+  }
+  const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
+  const { ids, state, migrated } = await resolveOwnerIds(resolvedOwnerId, {
+    persistMigration: false
+  })
+  const toAdd = uniqueIds.filter(id => !ids.has(id))
+  if (toAdd.length === 0 && !migrated) {
+    return
+  }
+  const byOwner: Record<string, string[]> = { ...(state.byOwner ?? {}) }
+  byOwner[resolvedOwnerId] = [...ids, ...toAdd]
+  const next: ChromeBookmarkDeleteTombstoneState = { byOwner }
+  await writeChromeStorageLocal(CHROME_BOOKMARK_TOMBSTONE_STORAGE_KEY, next)
+}
+
 /** 将单个 chromeBookmarkId 记入当前（或指定）owner 墓碑（幂等）。 */
 export async function addChromeBookmarkDeleteTombstone(
   chromeBookmarkId: string,
   ownerId?: string
 ): Promise<void> {
-  const id = chromeBookmarkId.trim()
-  if (!id) {
-    return
-  }
-  const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
-  const { ids, state } = await resolveOwnerIds(resolvedOwnerId)
-  if (ids.has(id)) {
-    return
-  }
-  const byOwner: Record<string, string[]> = { ...(state.byOwner ?? {}) }
-  byOwner[resolvedOwnerId] = [...ids, id]
-  const next: ChromeBookmarkDeleteTombstoneState = { byOwner }
-  await writeChromeStorageLocal(CHROME_BOOKMARK_TOMBSTONE_STORAGE_KEY, next)
+  await addChromeBookmarkDeleteTombstones([chromeBookmarkId], ownerId)
 }
 
 /**
