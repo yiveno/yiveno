@@ -3,7 +3,7 @@
  * 姿态由仪式编排经 data-part 驱动；本文件只定 props 闭集。
  */
 
-/** 正面标记：品牌字标 或 用户头像/首字+名 */
+/** 正面标记：品牌字标 或 用户头像/首字+名；侧面统一棱钻+贵重物品印框 */
 export type ParcelBoxMark =
   | {
       kind: 'brand'
@@ -21,6 +21,8 @@ export type ParcelBoxMark =
       avatarUrl?: string
       /** 头像加载失败后回退首字 */
       avatarBroken?: boolean
+      /** 侧面贵重物品印章文案（与 brand 同口径；默认 VALUABLE） */
+      valuableLabel?: string
     }
 
 /**

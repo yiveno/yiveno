@@ -27,21 +27,30 @@ describe('ParcelBox 契约', () => {
     expect(box).toContain('M 0 0 L -74 37 L -86.21 6.17 L -12.21 -30.83 Z')
   })
 
-  it('mark 两态：brand=logo+YIVENO；owner=头像/首字+用户名', () => {
+  it('mark 两态：正面 brand=logo+YIVENO / owner=头像/首字+用户名；侧面两态统一棱钻+贵重印', () => {
     expect(types).toContain("kind: 'brand'")
     expect(types).toContain("kind: 'owner'")
     expect(exportVue).toContain("kind: 'brand'")
     expect(importVue).toContain("kind: 'owner'")
+    expect(importVue).toContain("valuableLabel: t('export_parcel_ritual_valuable_tag')")
     expect(box).toContain('data-testid="parcel-box-brand-mark"')
     expect(box).toContain('data-testid="import-unbox-owner-mark"')
     expect(box).toContain('parcel-box__logo')
     expect(box).toContain('parcel-box__owner-avatar')
     expect(box).toContain('parcel-box__owner-initial')
     expect(box).toMatch(/>\s*YIVENO\s*</)
-    expect(box).toContain('INBOUND')
+    expect(box).not.toContain('INBOUND')
+    expect(box).not.toContain('print-code--inbound')
     expect(box).toContain('data-testid="parcel-box-valuable-mark"')
-    expect(box).toContain('brandValuableLabel')
+    expect(box).toContain('valuableLabel')
+    expect(box).not.toContain('brandValuableLabel')
     expect(box).not.toContain('LOT 26-B')
+    // 侧面不按 mark.kind 分叉：单一 valuable-mark，无 v-if="isBrand" 包侧面
+    expect(box).toContain('brand/owner 统一')
+    const valuableCount = box.split('data-testid="parcel-box-valuable-mark"').length - 1
+    expect(valuableCount).toBe(1)
+    expect(box).toContain('M 36.2 26.5 L 46.6 26.5 L 49.8 32 L 41.4 43 L 33 32 Z')
+    expect(box).toContain('parcel-box__print-code--valuable')
     const brandBlock = box.match(/data-testid="parcel-box-brand-mark"[\s\S]*?<\/g>/)?.[0]
     expect(brandBlock).toBeTruthy()
     expect(brandBlock!).toContain('brandLogoLightUrl')

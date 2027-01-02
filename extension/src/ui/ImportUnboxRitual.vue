@@ -127,7 +127,8 @@ const boxMark = computed<ParcelBoxMark>(() => ({
   printLabel: ownerPrintLabel.value,
   initial: ownerInitial.value,
   avatarUrl: ownerAvatarUrl.value,
-  avatarBroken: ownerAvatarBroken.value
+  avatarBroken: ownerAvatarBroken.value,
+  valuableLabel: t('export_parcel_ritual_valuable_tag')
 }))
 
 const boxState = computed<ParcelBoxState>(() => {

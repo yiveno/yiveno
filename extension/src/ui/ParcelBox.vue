@@ -58,11 +58,11 @@ const brandLogoDarkUrl = resolveExtensionAssetUrl(
 
 const markKind = computed(() => props.mark.kind)
 const isBrand = computed(() => props.mark.kind === 'brand')
-const brandValuableLabel = computed(() =>
-  props.mark.kind === 'brand' && props.mark.valuableLabel?.trim()
-    ? props.mark.valuableLabel.trim()
-    : 'VALUABLE'
-)
+/** 侧面贵重印：brand/owner 同文案口径，不按 mark.kind 分叉 */
+const valuableLabel = computed(() => {
+  const raw = props.mark.valuableLabel?.trim()
+  return raw || 'VALUABLE'
+})
 const isImportSize = computed(() => props.size === 'import')
 
 const ownerMark = computed(() => (props.mark.kind === 'owner' ? props.mark : null))
@@ -368,9 +368,8 @@ function onAvatarError(): void {
             </text>
           </g>
 
-          <!-- 侧面标识：品牌 = 居中几何棱钻 + 贵重物品；用户 = 向上箭头 + 箱标 + INBOUND -->
+          <!-- 侧面标识（brand/owner 统一）：居中几何棱钻 + 贵重物品镂空印框 -->
           <g
-            v-if="isBrand"
             transform="matrix(0.8944, -0.4472, 0, 1, 154, 123)"
             class="parcel-box__print"
             data-testid="parcel-box-valuable-mark"
@@ -410,46 +409,7 @@ function onAvatarError(): void {
               text-anchor="middle"
               class="parcel-box__print-code parcel-box__print-code--valuable"
             >
-              {{ brandValuableLabel }}
-            </text>
-          </g>
-          <g v-else transform="matrix(0.8944, -0.4472, 0, 1, 154, 123)" class="parcel-box__print">
-            <g
-              stroke="var(--epr-ink-print)"
-              stroke-width="1.25"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-              opacity="0.5"
-            >
-              <path d="M 31 39 L 31 28 M 28 31.2 L 31 28 L 34 31.2" />
-              <path d="M 38 39 L 38 28 M 35 31.2 L 38 28 L 41 31.2" />
-              <path d="M 27.5 42 L 41.5 42" stroke-dasharray="6 0.8 7" />
-            </g>
-            <g
-              stroke="var(--epr-ink-print)"
-              stroke-width="1.15"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
-              opacity="0.48"
-            >
-              <rect x="49" y="28" width="11" height="14" rx="1.4" />
-              <path d="M 52 32.5 H 57 M 52 36 H 56" />
-            </g>
-            <rect
-              x="24"
-              y="52"
-              width="38"
-              height="9.5"
-              fill="none"
-              stroke="var(--epr-ink-print)"
-              stroke-width="0.8"
-              stroke-dasharray="11 1 16 0.8"
-              opacity="0.36"
-            />
-            <text x="27.5" y="58.8" class="parcel-box__print-code parcel-box__print-code--inbound">
-              INBOUND
+              {{ valuableLabel }}
             </text>
           </g>
         </g>
@@ -711,10 +671,6 @@ function onAvatarError(): void {
   opacity: 0.48;
   font-weight: 600;
   letter-spacing: 0.12em;
-}
-
-.parcel-box__print-code--inbound {
-  opacity: 0.42;
 }
 
 .parcel-box__print-owner-name {
