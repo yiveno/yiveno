@@ -40,7 +40,8 @@ describe('自家 Backup 导入嗅探契约', () => {
     // 封箱全已有：底栏只留上架/失败双色，无「库内已有…无新增」尾巴
     expect(modalSrc).not.toContain('import_unbox_confirm_disabled_all_existing')
     expect(modalSrc).not.toContain('confirmDisabledReason')
-    expect(flowSrc).toContain('canConfirmImportPreview(previewResult)')
+    expect(flowSrc).toContain('canConfirmImportPreview(preview.value)')
+    expect(flowSrc).toContain('async function confirmImport()')
     expect(flowSrc).toContain('await runCommit()')
   })
 

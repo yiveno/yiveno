@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 const modalVuePath = resolve(import.meta.dirname, 'ImportHighlightsModal.vue')
 
 describe('导入划重点弹窗几何契约', () => {
-  it('stage 四态同高：height/min/max 同源 CSS 变量；无抽样区', () => {
+  it('stage 四态同高：height/min/max 同源 CSS 变量；预览判断区不挤占仪式主体', () => {
     const vue = readFileSync(modalVuePath, 'utf8')
     expect(vue).toContain('IMPORT_HIGHLIGHTS_STAGE_HEIGHT')
     expect(vue).toContain('--import-highlights-stage-height')
@@ -17,8 +17,14 @@ describe('导入划重点弹窗几何契约', () => {
     expect(style).toMatch(
       /\.import-highlights-stage\s*\{[\s\S]*?min-height:\s*var\(--import-highlights-stage-height\)/
     )
-    expect(vue).not.toMatch(/import-highlights-sample-row/)
-    expect(vue).not.toMatch(/import-highlights-stats/)
+    expect(style).toMatch(/:deep\(\.import-unbox-ritual\)\s*\{[\s\S]*?flex:\s*none/)
+    expect(vue).toContain('import-preview-panel')
+    expect(vue).toContain('import-preview-stats')
+    expect(vue).toContain('import-preview-samples')
+    expect(vue).toContain('import-preview-source-file')
+    expect(vue).toContain('import-preview-confirm')
+    expect(vue).toContain('import-preview-discard')
+    expect(vue).toContain('import-preview-disabled-reason')
     expect(vue).toMatch(/size="md"/)
     expect(vue).toMatch(/body-overflow="hidden"/)
   })

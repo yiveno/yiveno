@@ -1,18 +1,21 @@
 <script setup lang="ts">
 /**
- * Vault 通用划重点文件导入：本机解析、有新增直达落库拆箱、批次撤销。
- * 全已有停封箱面单；完成同舞台 ImportUnboxRitual；自家 Backup 嗅探后走恢复语义。
+ * Vault 通用划重点文件导入：本机解析、预览核对后确认落库拆箱、批次撤销。
+ * 预览态同舞台保留封箱仪式并呈现三数与样本；新增为 0 时禁用确认并明示原因；自家 Backup 嗅探后走恢复语义。
  */
 import { computed, ref, watch } from 'vue'
 
+import type { MessageKey } from '@/core/i18n/message-keys'
 import type { ImportSkipReason } from '@/core/import/import-candidate'
 import { openChromeBookmarkManager } from '@/infrastructure/browser/open-chrome-bookmark-manager'
 import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { t } from '@/infrastructure/i18n/t'
 import {
   aggregateSkippedByReason,
+  buildImportPreviewSummary,
   IMPORT_HIGHLIGHTS_FILE_ACCEPT,
-  IMPORT_HIGHLIGHTS_STAGE_HEIGHT
+  IMPORT_HIGHLIGHTS_STAGE_HEIGHT,
+  type ImportPreviewZeroReason
 } from '@/pages/vault/import-highlights-logic'
 import { useImportHighlights } from '@/pages/vault/use-import-highlights'
 import AppButton from '@/ui/AppButton.vue'
@@ -46,17 +49,20 @@ const {
   parseAccumulator,
   preview,
   importReport,
+  importFileLabel,
   errorMessageKey,
   bookmarkHtmlCount,
   undoResult,
   undoPerformed,
   undoFailed,
   undoErrorKey,
+  canConfirm,
   busyLocked,
   detectedFormatLabel,
   resetToIdle,
   retryLastIngest,
   ingestFiles,
+  confirmImport,
   cancelImport,
   undoLastImport
 } = useImportHighlights()
@@ -72,6 +78,12 @@ const SKIP_REASON_ORDER: ImportSkipReason[] = [
   'nested_archive'
 ]
 
+const ZERO_NEW_REASON_KEYS: Record<ImportPreviewZeroReason, MessageKey> = {
+  all_duplicate: 'import_preview_disabled_all_duplicate',
+  all_failed: 'import_preview_disabled_all_failed',
+  duplicate_and_failed: 'import_preview_disabled_duplicate_and_failed'
+}
+
 watch(
   () => props.open,
   open => {
@@ -83,7 +95,7 @@ watch(
 
 const modalLoading = computed(() => busyLocked.value)
 
-/** 封箱仅全已有；落库中走 spinner，不闪确认幕；完成才演拆箱 */
+/** 预览态与完成态共用拆箱舞台，信息区置于仪式下方不挤占动画主体 */
 const showRitualStage = computed(
   () =>
     (phase.value === 'preview' && preview.value != null) ||
@@ -92,22 +104,34 @@ const showRitualStage = computed(
 
 const ritualAct = computed(() => (phase.value === 'done' ? 'result' : 'preview'))
 
+const previewSummary = computed(() => {
+  if (phase.value !== 'preview' || !preview.value) {
+    return null
+  }
+  return buildImportPreviewSummary(preview.value, parseAccumulator.value)
+})
+
+const previewZeroReasonKey = computed<MessageKey | null>(() => {
+  const reason = previewSummary.value?.zeroNewReason
+  return reason ? ZERO_NEW_REASON_KEYS[reason] : null
+})
+
 const ritualNewCount = computed(() => preview.value?.newCount ?? 0)
-/** 重复：完成态取 report；封箱幕取预览库内+批内重复 */
+/** 重复：完成态取 report；预览幕取库内+批内重复 */
 const ritualExistingCount = computed(() => {
   if (phase.value === 'done' && importReport.value) {
     return importReport.value.duplicateCount
   }
   return (preview.value?.duplicateCount ?? 0) + (preview.value?.withinBatchDuplicateCount ?? 0)
 })
-/** 无法识别：完成态取 failedCount（含 parse skipped）；封箱幕取 unrecognized+skipped */
+/** 无法识别/失败：完成态取 failedCount（含 parse skipped）；预览幕取 unrecognized+skipped+读错误 */
 const ritualUnrecognizedCount = computed(() => {
   if (phase.value === 'done' && importReport.value) {
     return importReport.value.failedCount
   }
   const fromPreview = preview.value?.unrecognizedCount ?? 0
   const counts = aggregateSkippedByReason(parseAccumulator.value.skipped)
-  let skipped = fromPreview
+  let skipped = fromPreview + parseAccumulator.value.fileReadErrors.length
   for (const reason of SKIP_REASON_ORDER) {
     skipped += counts[reason] ?? 0
   }
@@ -123,6 +147,23 @@ function handleModalClose(): void {
     return
   }
   emit('close')
+}
+
+function handlePreviewDiscard(): void {
+  if (busyLocked.value) {
+    return
+  }
+  resetToIdle()
+}
+
+async function handleConfirmImport(): Promise<void> {
+  if (busyLocked.value || !canConfirm.value) {
+    return
+  }
+  await confirmImport()
+  if (phase.value === 'done') {
+    emit('imported')
+  }
 }
 
 function openFilePicker(): void {
@@ -182,6 +223,7 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   skip: t('import_unbox_skip'),
   statusUndone: t('import_unbox_status_undone'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
+  previewNewCount: count => t('import_unbox_preview_new_count', [count]),
   undoneCount: count => t('import_unbox_undone_count', [count]),
   failedBoth: (total, dup, unrec) => t('import_unbox_result_failed_both', [total, dup, unrec]),
   failedDupOnly: (total, dup) => t('import_unbox_result_failed_dup_only', [total, dup]),
@@ -295,11 +337,21 @@ async function handleUnboxUndo(): Promise<void> {
       </template>
 
       <template v-else-if="showRitualStage">
-        <!-- 元信息条恒高：封箱格式 / 撤销结果切换零位移 -->
+        <!-- 元信息条恒高：来源文件与识别格式 / 撤销结果切换零位移 -->
         <div class="import-highlights-meta" aria-live="polite">
-          <p v-if="ritualAct === 'preview'" class="import-highlights-format">
-            {{ t('import_preview_format', [detectedFormatLabel]) }}
-          </p>
+          <div v-if="ritualAct === 'preview'" class="import-highlights-preview-meta">
+            <span
+              v-if="importFileLabel"
+              class="import-highlights-source-file"
+              data-testid="import-preview-source-file"
+              :title="importFileLabel"
+            >
+              {{ t('import_preview_source_file', [importFileLabel]) }}
+            </span>
+            <span class="import-highlights-format">
+              {{ t('import_preview_format', [detectedFormatLabel]) }}
+            </span>
+          </div>
           <p v-else-if="undoFailed && undoErrorKey" class="import-highlights-warn">
             {{ t(undoErrorKey) }}
           </p>
@@ -342,6 +394,63 @@ async function handleUnboxUndo(): Promise<void> {
           :show-undo="true"
           @undo="() => void handleUnboxUndo()"
         />
+
+        <!-- 预览判断信息区：置于拆箱仪式下方，舞台内滚动不挤占动画主体 -->
+        <section
+          v-if="previewSummary"
+          class="import-highlights-preview-panel"
+          data-testid="import-preview-panel"
+          :aria-label="t('import_preview_stats_aria')"
+        >
+          <ul class="import-highlights-preview-stats" data-testid="import-preview-stats">
+            <li
+              class="import-highlights-preview-stat import-highlights-preview-stat--new"
+              data-testid="import-preview-stat-new"
+            >
+              {{ t('import_preview_count_new', [String(previewSummary.newCount)]) }}
+            </li>
+            <li
+              class="import-highlights-preview-stat"
+              data-testid="import-preview-stat-vault-duplicate"
+            >
+              {{
+                t('import_preview_count_vault_duplicate', [
+                  String(previewSummary.vaultDuplicateCount)
+                ])
+              }}
+            </li>
+            <li
+              v-if="previewSummary.withinBatchAndFailureCount > 0"
+              class="import-highlights-preview-stat import-highlights-preview-stat--warn"
+              data-testid="import-preview-stat-batch-or-failed"
+            >
+              {{
+                t('import_preview_count_batch_or_failed', [
+                  String(previewSummary.withinBatchAndFailureCount)
+                ])
+              }}
+            </li>
+          </ul>
+
+          <div
+            v-if="previewSummary.samples.length > 0"
+            class="import-highlights-preview-samples"
+            data-testid="import-preview-samples"
+          >
+            <p class="import-highlights-preview-samples__heading">
+              {{ t('import_preview_sample_heading') }}
+            </p>
+            <ul class="import-highlights-preview-samples__list">
+              <li
+                v-for="(sampleLine, index) in previewSummary.samples"
+                :key="index"
+                class="import-highlights-preview-samples__item"
+              >
+                {{ sampleLine }}
+              </li>
+            </ul>
+          </div>
+        </section>
       </template>
 
       <template v-else-if="phase === 'bookmark_html'">
@@ -381,7 +490,32 @@ async function handleUnboxUndo(): Promise<void> {
       </template>
     </div>
 
-    <!-- 关闭入口只留右上 X；禁底栏取消/关闭重复 -->
+    <!-- 仅预览态展示底部确认/放弃栏；其他态关闭入口只留右上 X -->
+    <template v-if="previewSummary" #actions>
+      <p
+        v-if="!canConfirm && previewZeroReasonKey"
+        class="import-highlights-preview-disabled-reason"
+        data-testid="import-preview-disabled-reason"
+      >
+        {{ t(previewZeroReasonKey) }}
+      </p>
+      <AppButton
+        type="button"
+        variant="outlined"
+        data-testid="import-preview-discard"
+        @click="handlePreviewDiscard"
+      >
+        {{ t('import_preview_discard') }}
+      </AppButton>
+      <AppButton
+        type="button"
+        data-testid="import-preview-confirm"
+        :disabled="!canConfirm"
+        @click="() => void handleConfirmImport()"
+      >
+        {{ t('import_preview_confirm', [String(previewSummary.newCount)]) }}
+      </AppButton>
+    </template>
   </AppModal>
 </template>
 
@@ -397,7 +531,7 @@ async function handleUnboxUndo(): Promise<void> {
 /*
  * 四态同高：选文件 / 拆箱 / 完成 / 封箱共用固定舞台；
  * 高度以 meta + 顶栏 + 舞台 + 底栏总高为准（见 IMPORT_HIGHLIGHTS_STAGE_HEIGHT）；
- * 失败明细等超出 → 舞台内滚，不撑 AppModal、不裁切底栏。
+ * 预览信息区、失败明细等超出 → 舞台内滚，不撑 AppModal、不挤占动画主体。
  */
 .import-highlights-stage {
   display: flex;
@@ -425,11 +559,97 @@ async function handleUnboxUndo(): Promise<void> {
   box-sizing: border-box;
 }
 
+.import-highlights-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  min-width: 0;
+  width: 100%;
+}
+
+.import-highlights-source-file {
+  font-size: var(--text-caption);
+  color: var(--on-surface);
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .import-highlights-meta__spacer {
   display: block;
   width: 100%;
   min-height: 1.25rem;
   line-height: 1.25rem;
+}
+
+.import-highlights-preview-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+
+.import-highlights-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-muted);
+}
+
+.import-highlights-preview-stat--new {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.import-highlights-preview-stat--warn {
+  color: var(--danger);
+}
+
+.import-highlights-preview-samples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.import-highlights-preview-samples__heading {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--on-surface-muted);
+}
+
+.import-highlights-preview-samples__list {
+  margin: 0;
+  padding-left: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  font-size: var(--text-caption);
+  color: var(--on-surface);
+}
+
+.import-highlights-preview-samples__item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-highlights-preview-disabled-reason {
+  margin: 0 auto 0 0;
+  font-size: var(--text-caption);
+  color: var(--danger);
 }
 
 .import-highlights-dropzone {

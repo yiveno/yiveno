@@ -5213,6 +5213,50 @@
   "import_pick_files": {
     "message": "选择文件"
   },
+  "import_preview_confirm": {
+    "message": "导入 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_count_batch_or_failed": {
+    "message": "批内重复/解析失败 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_count_new": {
+    "message": "新增 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_count_vault_duplicate": {
+    "message": "与库内重复跳过 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_disabled_all_duplicate": {
+    "message": "全部与库内重复，无需导入"
+  },
+  "import_preview_disabled_all_failed": {
+    "message": "全部解析失败，无法导入"
+  },
+  "import_preview_disabled_duplicate_and_failed": {
+    "message": "无新增可导入（全部重复或解析失败）"
+  },
+  "import_preview_discard": {
+    "message": "放弃"
+  },
   "import_preview_format": {
     "message": "识别格式：$FORMAT$",
     "placeholders": {
@@ -5223,6 +5267,14 @@
   },
   "import_preview_sample_heading": {
     "message": "将新增划重点（抽样）"
+  },
+  "import_preview_source_file": {
+    "message": "来源文件：$FILE$",
+    "placeholders": {
+      "FILE": {
+        "content": "$1"
+      }
+    }
   },
   "import_preview_stat_duplicate": {
     "message": "库内已有"
@@ -5235,6 +5287,14 @@
   },
   "import_preview_stats_aria": {
     "message": "导入预览计数"
+  },
+  "import_unbox_preview_new_count": {
+    "message": "待导入 $COUNT$ 条",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "import_skip_attachment": {
     "message": "附件跳过：$COUNT$",

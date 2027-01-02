@@ -237,6 +237,9 @@ const successCountLabel = computed(() => {
   if (isUndone.value || isUndoing.value) {
     return props.labels.undoneCount(String(props.importedCount))
   }
+  if (isPreview.value && props.labels.previewNewCount) {
+    return props.labels.previewNewCount(String(props.newCount))
+  }
   const n = isPreview.value ? props.newCount : props.importedCount
   return props.labels.shelvedCount(String(n))
 })

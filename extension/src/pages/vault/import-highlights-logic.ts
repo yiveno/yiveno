@@ -187,6 +187,61 @@ export function canConfirmImportPreview(preview: ImportPreviewResult | null): bo
   return preview != null && preview.newCount > 0
 }
 
+/** 新增为 0 时禁用确认按钮的原因（全重复 / 全失败 / 混合）。 */
+export type ImportPreviewZeroReason = 'all_duplicate' | 'all_failed' | 'duplicate_and_failed'
+
+export type ImportPreviewSummary = {
+  newCount: number
+  vaultDuplicateCount: number
+  withinBatchDuplicateCount: number
+  parseFailureCount: number
+  withinBatchAndFailureCount: number
+  samples: string[]
+  zeroNewReason: ImportPreviewZeroReason | null
+}
+
+/**
+ * 汇总预览态判断信息：三数 + 前 5 条样本标题 + 新增为 0 原因。
+ * 口径与 import-preview.ts（duplicateCount / withinBatchDuplicateCount）及 parseAccumulator 对齐。
+ */
+export function buildImportPreviewSummary(
+  preview: ImportPreviewResult,
+  acc: Pick<ImportParseAccumulator, 'fileReadErrors' | 'skipped'>
+): ImportPreviewSummary {
+  const newCount = preview.newCount
+  const vaultDuplicateCount = preview.duplicateCount
+  const withinBatchDuplicateCount = preview.withinBatchDuplicateCount
+  const parseFailureCount =
+    acc.fileReadErrors.length + acc.skipped.length + (preview.unrecognizedCount ?? 0)
+  const withinBatchAndFailureCount = withinBatchDuplicateCount + parseFailureCount
+  const samples = preview.sampleNewEntries
+    .slice(0, 5)
+    .map(sample => formatImportPreviewSampleLine(sample))
+
+  let zeroNewReason: ImportPreviewZeroReason | null = null
+  if (newCount === 0) {
+    const hasDuplicates = vaultDuplicateCount + withinBatchDuplicateCount > 0
+    const hasFailures = parseFailureCount > 0
+    if (hasDuplicates && hasFailures) {
+      zeroNewReason = 'duplicate_and_failed'
+    } else if (hasDuplicates) {
+      zeroNewReason = 'all_duplicate'
+    } else {
+      zeroNewReason = 'all_failed'
+    }
+  }
+
+  return {
+    newCount,
+    vaultDuplicateCount,
+    withinBatchDuplicateCount,
+    parseFailureCount,
+    withinBatchAndFailureCount,
+    samples,
+    zeroNewReason
+  }
+}
+
 /**
  * 完成态失败摞：解析 skipped（empty / too_large 等）并入落库 report，
  * 失败>0 时计数入口与可展开明细必现；不静默丢空节/超长节。

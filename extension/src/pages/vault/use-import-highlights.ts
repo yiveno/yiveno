@@ -202,11 +202,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
         'preview'
       )
       preview.value = previewResult
-      // 有新增 → 跳过确认幕，直接落库并进完成拆箱；全已有 → 停封箱面单明示
-      if (canConfirmImportPreview(previewResult)) {
-        await runCommit()
-        return
-      }
+      // 统一进入预览态，待用户核对判断信息后再确认落库（新增为 0 时确认按钮禁用并明示原因）
       phase.value = 'preview'
     } catch {
       phase.value = 'error'
@@ -263,7 +259,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     activeAbortController.abort()
   }
 
-  /** 仅封箱态手动重试边界（生产路径由 ingest 自动落库） */
+  /** 预览态确认落库：仅在有新增且非忙态时写入。 */
   async function confirmImport(): Promise<void> {
     if (busyLocked.value || !canConfirm.value) {
       return

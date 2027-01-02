@@ -26,7 +26,7 @@ function baseDeps(overrides: Partial<ImportHighlightsDeps>): ImportHighlightsDep
 }
 
 describe('useImportHighlights', () => {
-  it('选文件后无确认步：有新增 → 直达 done；撤销中途生效', async () => {
+  it('选文件后进入 preview 暂存，用户确认后落库 done；撤销中途生效', async () => {
     const candidate: ImportCandidate = {
       text: 'a',
       tags: [],
@@ -70,11 +70,17 @@ describe('useImportHighlights', () => {
 
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.canConfirm.value).toBe(true)
+    expect(flow.importFileLabel.value).toBe('a.md')
+    expect(deps.preview).toHaveBeenCalledOnce()
+    expect(deps.commit).not.toHaveBeenCalled()
+
+    await flow.confirmImport()
     expect(flow.phase.value).toBe('done')
     expect(flow.importReport.value?.batchId).toBe('batch-1')
     expect(flow.importReport.value?.importedCount).toBe(1)
     expect(deps.commit).toHaveBeenCalledOnce()
-    expect(deps.preview).toHaveBeenCalledOnce()
 
     await flow.undoLastImport()
     expect(flow.undoPerformed.value).toBe(true)
@@ -123,6 +129,10 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('mixed.md')])
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.canConfirm.value).toBe(true)
+    expect(deps.commit).not.toHaveBeenCalled()
+    await flow.confirmImport()
     expect(flow.phase.value).toBe('done')
     expect(flow.importReport.value?.importedCount).toBe(7)
     expect(flow.importReport.value?.failedCount).toBe(2)
@@ -153,7 +163,7 @@ describe('useImportHighlights', () => {
     expect(deps.preview).not.toHaveBeenCalled()
   })
 
-  it('自家 Backup：有新增直达 commitBackup；撤销中途生效', async () => {
+  it('自家 Backup：先入 preview，确认后走 commitBackup；撤销中途生效', async () => {
     const content = '{"ownerId":"x","items":[]}'
     const deps = baseDeps({
       parseFile: vi.fn(async () => ({
@@ -191,9 +201,14 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('backup.json')])
-    expect(flow.phase.value).toBe('done')
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.canConfirm.value).toBe(true)
     expect(deps.previewBackup).toHaveBeenCalledWith(content)
     expect(deps.preview).not.toHaveBeenCalled()
+    expect(deps.commitBackup).not.toHaveBeenCalled()
+
+    await flow.confirmImport()
+    expect(flow.phase.value).toBe('done')
     expect(deps.commitBackup).toHaveBeenCalledOnce()
     expect(deps.commit).not.toHaveBeenCalled()
     expect(flow.importReport.value?.importedCount).toBe(2)
@@ -313,6 +328,8 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
+    expect(flow.phase.value).toBe('preview')
+    await flow.confirmImport()
     expect(flow.phase.value).toBe('error')
     expect(deps.commit).toHaveBeenCalledOnce()
   })
@@ -351,6 +368,8 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('t.txt')])
+    expect(flow.phase.value).toBe('preview')
+    await flow.confirmImport()
     expect(flow.phase.value).toBe('done')
     await flow.undoLastImport()
     expect(flow.undoResult.value?.ownerMismatch).toBe(true)
@@ -389,6 +408,7 @@ describe('useImportHighlights', () => {
     })
     const flow = useImportHighlights(deps)
     await flow.ingestFiles([makeFile('a.md')])
+    await flow.confirmImport()
     await flow.undoLastImport()
     expect(flow.undoPerformed.value).toBe(false)
     expect(flow.undoFailed.value).toBe(true)
@@ -475,7 +495,9 @@ describe('useImportHighlights', () => {
     })
 
     const flow = useImportHighlights(deps)
-    const ingestPromise = flow.ingestFiles([makeFile('batch.md')])
+    await flow.ingestFiles([makeFile('batch.md')])
+    expect(flow.phase.value).toBe('preview')
+    const confirmPromise = flow.confirmImport()
 
     await vi.waitFor(() => {
       expect(flow.phase.value).toBe('importing')
@@ -501,10 +523,169 @@ describe('useImportHighlights', () => {
       cancelled: true
     })
 
-    await ingestPromise
+    await confirmPromise
     expect(flow.phase.value).toBe('done')
     expect(flow.importCancelling.value).toBe(false)
     expect(flow.importReport.value?.cancelled).toBe(true)
     expect(flow.importReport.value?.importedCount).toBe(2)
+  })
+
+  it('预览态放弃/关闭（resetToIdle）：丢弃暂存候选、零写库，后续 confirmImport 无效', async () => {
+    const candidate: ImportCandidate = {
+      text: 'staged highlight',
+      title: 'Staged Title',
+      tags: [],
+      originPath: 'notes.md#1',
+      dedupeKey: 'k-staged'
+    }
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates: [candidate],
+        skipped: []
+      })),
+      preview: vi.fn(async () => ({
+        newCount: 1,
+        duplicateCount: 0,
+        withinBatchDuplicateCount: 0,
+        sampleNewEntries: [
+          { title: 'Staged Title', text: 'staged highlight', originPath: 'notes.md#1' }
+        ]
+      })),
+      commit: vi.fn(),
+      commitBackup: vi.fn(),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('notes.md')])
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.canConfirm.value).toBe(true)
+    expect(flow.importFileLabel.value).toBe('notes.md')
+
+    flow.resetToIdle()
+    expect(flow.phase.value).toBe('idle')
+    expect(flow.preview.value).toBeNull()
+    expect(flow.importFileLabel.value).toBe('')
+    expect(flow.canConfirm.value).toBe(false)
+    expect(deps.commit).not.toHaveBeenCalled()
+    expect(deps.commitBackup).not.toHaveBeenCalled()
+
+    await flow.confirmImport()
+    expect(deps.commit).not.toHaveBeenCalled()
+    expect(deps.commitBackup).not.toHaveBeenCalled()
+  })
+
+  it('端到端回归：预览三数与真实入库数一致、放弃后零新增、重复文件二次导入新增为 0', async () => {
+    const { parseImportFile } = await import('@/core/import/sniff-and-parse')
+    const { previewImport } = await import('@/application/import/import-preview')
+    const { commitImport } = await import('@/application/import/import-commit')
+    const { buildImportCandidateDedupeKey } =
+      await import('@/application/import/import-candidate-dedupe')
+    const { createTextExcerptMemoryItem } = await import('@/core/memory/create-memory-item')
+    const { buildImportPreviewSummary } = await import('@/pages/vault/import-highlights-logic')
+
+    const vault: ReturnType<typeof createTextExcerptMemoryItem>[] = [
+      createTextExcerptMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: { selectedText: 'already in vault', pageTitle: 'Existing' },
+        captureEntry: 'import',
+        clues: { title: 'Existing', titleSource: 'user' }
+      })
+    ]
+    const vaultKeys = new Set([
+      buildImportCandidateDedupeKey({ text: 'already in vault', sourceUrl: undefined })
+    ])
+
+    const markdownText = [
+      '# Existing',
+      'already in vault',
+      '',
+      '# First New',
+      'brand new excerpt alpha',
+      '',
+      '# Dup In Batch',
+      'brand new excerpt alpha',
+      '',
+      '# Second New',
+      'brand new excerpt beta'
+    ].join('\n')
+    const rawBytes = new TextEncoder().encode(markdownText)
+
+    const deps = baseDeps({
+      parseFile: parseImportFile,
+      preview: candidates =>
+        previewImport(candidates, {
+          listActiveTextExcerpts: async () => [...vault]
+        }),
+      commit: (candidates, meta, onProgress) =>
+        commitImport(candidates, meta, onProgress, {
+          getOwnerId: async () => 'o',
+          createTextExcerpt: async input => {
+            const key = buildImportCandidateDedupeKey({
+              text: input.payload.selectedText,
+              sourceUrl: input.payload.sourceUrl
+            })
+            if (vaultKeys.has(key)) {
+              return { item: vault[0]!, duplicate: true, mediaRefCount: 0 }
+            }
+            vaultKeys.add(key)
+            const created = createTextExcerptMemoryItem({
+              ownerId: 'o',
+              sourceLocalProfileId: 'p',
+              payload: input.payload,
+              captureEntry: 'import',
+              ...(input.clues ? { clues: input.clues } : {})
+            })
+            vault.push(created)
+            return { item: created, duplicate: false, mediaRefCount: 0 }
+          },
+          bumpVaultRevision: async () => vault.length,
+          scheduleCloudSync: () => undefined,
+          scheduleEmbeddingMaintenance: () => undefined,
+          prependBatchRecord: async () => undefined,
+          appendImportNoteEntry: async () => null,
+          mergeImportNoteOnDuplicate: async () => ({ merged: false, noteEntryId: null })
+        }),
+      readFileBytes: async () => rawBytes
+    })
+
+    const flow = useImportHighlights(deps)
+
+    // 1) 首次选文件 → 预览三数准确，放弃后库内零新增
+    await flow.ingestFiles([makeFile('reading.md')])
+    expect(flow.phase.value).toBe('preview')
+    expect(flow.preview.value).not.toBeNull()
+    const summary1 = buildImportPreviewSummary(flow.preview.value!, flow.parseAccumulator.value)
+    expect(summary1.newCount).toBe(2)
+    expect(summary1.vaultDuplicateCount).toBe(1)
+    expect(summary1.withinBatchDuplicateCount).toBe(1)
+    expect(summary1.samples).toEqual(['First New', 'Second New'])
+    expect(vault).toHaveLength(1)
+
+    flow.resetToIdle()
+    expect(vault).toHaveLength(1)
+
+    // 2) 重新选同一文件并确认 → 真实入库数与预览 newCount 严格一致
+    await flow.ingestFiles([makeFile('reading.md')])
+    expect(flow.preview.value?.newCount).toBe(2)
+    await flow.confirmImport()
+    expect(flow.phase.value).toBe('done')
+    expect(flow.importReport.value?.importedCount).toBe(2)
+    expect(vault).toHaveLength(3)
+
+    // 3) 同一文件二次导入 → 新增为 0、不可确认、零写库
+    flow.resetToIdle()
+    await flow.ingestFiles([makeFile('reading.md')])
+    expect(flow.phase.value).toBe('preview')
+    const summary2 = buildImportPreviewSummary(flow.preview.value!, flow.parseAccumulator.value)
+    expect(summary2.newCount).toBe(0)
+    expect(summary2.vaultDuplicateCount).toBeGreaterThanOrEqual(3)
+    expect(summary2.zeroNewReason).toBe('all_duplicate')
+    expect(flow.canConfirm.value).toBe(false)
+    await flow.confirmImport()
+    expect(vault).toHaveLength(3)
   })
 })

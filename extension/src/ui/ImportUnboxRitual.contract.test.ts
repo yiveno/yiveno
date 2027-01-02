@@ -31,13 +31,17 @@ const LAYOUT_ANIM_PROPS =
   /\b(?:transition|animation)\s*:[^;]*(?:\bwidth\b|\bheight\b|\btop\b|\bleft\b|\bright\b|\bbottom\b|\binset\b|\bmargin\b|\bpadding\b)/i
 
 describe('ImportUnboxRitual 契约', () => {
-  it('同容器：全已有封箱 + 完成拆箱；无确认钮；无独立预览计数/抽样区；箱下无面单标签', () => {
+  it('同容器：预览封箱 + 完成拆箱；预览判断信息与确认/放弃归弹窗外层；箱下无面单标签', () => {
     expect(modal).toContain('ImportUnboxRitual')
     expect(modal).toContain(':act="ritualAct"')
     expect(modal).toContain("ritualAct === 'preview'")
-    expect(modal).not.toContain('import-highlights-stats')
-    expect(modal).not.toContain('import-highlights-samples')
-    expect(modal).not.toContain('import_preview_sample_heading')
+    expect(modal).toContain('import-preview-panel')
+    expect(modal).toContain('import-preview-stats')
+    expect(modal).toContain('import-preview-samples')
+    expect(modal).toContain('import_preview_sample_heading')
+    expect(modal).toContain('import-preview-confirm')
+    expect(modal).toContain('import-preview-discard')
+    expect(modal).toContain('import-preview-disabled-reason')
     expect(modal).not.toContain('@confirm')
     expect(vue).toContain("act === 'preview'")
     expect(vue).not.toContain('import-unbox-waybill')
@@ -91,11 +95,12 @@ describe('ImportUnboxRitual 契约', () => {
     expect(bodyIdx).toBeGreaterThan(feetIdx)
   })
 
-  it('直达落库：有新增 ingest 内自动 commit；全已有停 preview 不演拆箱', () => {
-    expect(flow).toContain('canConfirmImportPreview(previewResult)')
-    expect(flow).toContain('await runCommit()')
+  it('预览确认落库：ingest 先入 preview 暂存，confirmImport 经用户确认后 commit', () => {
     expect(flow).toContain("phase.value = 'preview'")
+    expect(flow).toContain('async function confirmImport()')
+    expect(flow).toContain('await runCommit()')
     expect(modal).toContain("phase === 'parsing' || phase === 'importing'")
+    expect(modal).toContain('handleConfirmImport')
     expect(modal).toContain("phase.value === 'done'")
     expect(modal).toContain("emit('imported')")
   })
@@ -239,7 +244,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(modal).toContain("ritualAct === 'preview'")
     expect(modal).toContain("phase.value === 'done'")
     expect(modal).not.toContain('import-highlights-actions')
-    expect(modal).not.toContain('#actions')
+    expect(modal).toContain('<template v-if="previewSummary" #actions>')
     expect(modal).toContain('import-highlights-meta')
     expect(modal).toContain('import-highlights-meta__spacer')
     const style = modal.match(/<style scoped>([\s\S]*?)<\/style>/)?.[1] ?? ''

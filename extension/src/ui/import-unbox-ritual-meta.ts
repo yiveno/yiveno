@@ -19,6 +19,8 @@ export type ImportUnboxRitualLabels = {
   statusUndone: string
   /** 底栏成功：成功上架 N 条（全态同口径；撤销另用 undoneCount） */
   shelvedCount: (count: string) => string
+  /** 预览态底栏可选文案：待导入 N 条（缺省回退 shelvedCount） */
+  previewNewCount?: (count: string) => string
   /** 撤销态：已撤销 N 条 */
   undoneCount: (count: string) => string
   /** 底栏失败：失败 M 条（重复 X、无法识别 Y）；或仅其一 */

@@ -5215,6 +5215,50 @@
   "import_pick_files": {
     "message": "Choose files"
   },
+  "import_preview_confirm": {
+    "message": "Import $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_count_batch_or_failed": {
+    "message": "$COUNT$ duplicate in file or failed",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_count_new": {
+    "message": "$COUNT$ new",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_count_vault_duplicate": {
+    "message": "$COUNT$ already in vault (skipped)",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "import_preview_disabled_all_duplicate": {
+    "message": "All items are already in your vault"
+  },
+  "import_preview_disabled_all_failed": {
+    "message": "Nothing could be read from these files"
+  },
+  "import_preview_disabled_duplicate_and_failed": {
+    "message": "No new items to import (all duplicate or unreadable)"
+  },
+  "import_preview_discard": {
+    "message": "Discard"
+  },
   "import_preview_format": {
     "message": "Detected format: $FORMAT$",
     "placeholders": {
@@ -5225,6 +5269,14 @@
   },
   "import_preview_sample_heading": {
     "message": "New highlights (sample)"
+  },
+  "import_preview_source_file": {
+    "message": "Source file: $FILE$",
+    "placeholders": {
+      "FILE": {
+        "content": "$1"
+      }
+    }
   },
   "import_preview_stat_duplicate": {
     "message": "Already saved"
@@ -5237,6 +5289,14 @@
   },
   "import_preview_stats_aria": {
     "message": "Import preview counts"
+  },
+  "import_unbox_preview_new_count": {
+    "message": "$COUNT$ ready to import",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "import_skip_attachment": {
     "message": "Attachments skipped: $COUNT$",
