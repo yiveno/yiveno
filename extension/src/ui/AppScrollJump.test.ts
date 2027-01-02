@@ -476,4 +476,39 @@ describe('AppScrollJump.vue', () => {
     )
     resetAppToastStateForTests()
   })
+
+  it('置顶中止：用户滚轮立即中止，不再发出平滑到 0', async () => {
+    const el = makeScrollEl({ scrollTop: 800, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')!.click()
+    // 预定位刚发出，平滑段尚未启动前用户滚轮介入
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 }))
+    await new Promise(done => setTimeout(done, 80))
+    await nextTick()
+
+    const scrollToMock = el.scrollTo as unknown as ReturnType<typeof vi.fn>
+    const calls = scrollToMock.mock.calls.map(call => call[0] as ScrollToOptions)
+    expect(calls).toEqual([{ top: 200, behavior: 'auto' }])
+    expect(calls.some(call => call.top === 0)).toBe(false)
+  })
+
+  it('置顶中止：点置底立即中止进行中的置顶平滑段并转为置底', async () => {
+    const el = makeScrollEl({ scrollTop: 800, clientHeight: 200, scrollHeight: 1000 })
+    const { root } = mountJump(el)
+    await nextTick()
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-top"]')!.click()
+    // 置顶预定位后尚未平滑到 0 时立刻点置底
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
+    await new Promise(done => setTimeout(done, 80))
+    await nextTick()
+
+    const scrollToMock = el.scrollTo as unknown as ReturnType<typeof vi.fn>
+    const calls = scrollToMock.mock.calls.map(call => call[0] as ScrollToOptions)
+    expect(calls.some(call => call.top === 0 && call.behavior === 'smooth')).toBe(false)
+    expect(calls.some(call => call.top === 1000 && call.behavior === 'smooth')).toBe(true)
+    expect(el.scrollTop).toBe(800)
+  })
 })
