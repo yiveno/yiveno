@@ -52,14 +52,15 @@ describe('AppScrollJump.vue', () => {
     scrollHeight?: number
   }): HTMLElement {
     const el = document.createElement('div')
-    el.scrollTo = vi.fn() as HTMLElement['scrollTo']
-    const scrollTop = geometry?.scrollTop ?? 0
+    let scrollTop = geometry?.scrollTop ?? 0
     const clientHeight = geometry?.clientHeight ?? 400
-    const scrollHeight = geometry?.scrollHeight ?? 400
+    let scrollHeight = geometry?.scrollHeight ?? 400
     Object.defineProperty(el, 'scrollTop', {
       configurable: true,
       get: () => scrollTop,
-      set: () => undefined
+      set: (value: number) => {
+        scrollTop = Math.max(0, Math.min(value, Math.max(0, scrollHeight - clientHeight)))
+      }
     })
     Object.defineProperty(el, 'clientHeight', {
       configurable: true,
@@ -67,8 +68,16 @@ describe('AppScrollJump.vue', () => {
     })
     Object.defineProperty(el, 'scrollHeight', {
       configurable: true,
-      get: () => scrollHeight
+      get: () => scrollHeight,
+      set: (value: number) => {
+        scrollHeight = value
+      }
     })
+    // 真底收敛循环读 scrollTop；mock 须同步更新，否则会打满 maxPasses=10
+    el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+      const top = typeof options === 'number' ? options : (options?.top ?? 0)
+      scrollTop = Math.max(0, Math.min(top, Math.max(0, scrollHeight - clientHeight)))
+    }) as unknown as HTMLElement['scrollTo']
     return el
   }
 
@@ -198,15 +207,29 @@ describe('AppScrollJump.vue', () => {
     resetAppToastStateForTests()
     const toast = useAppToast()
 
+    let currentScrollTop = 0
     let currentScrollHeight = 1000
+    const clientHeight = 200
     const el = document.createElement('div')
-    el.scrollTo = vi.fn() as HTMLElement['scrollTo']
-    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => 0, set: () => {} })
-    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 200 })
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => currentScrollTop,
+      set: (value: number) => {
+        currentScrollTop = Math.max(
+          0,
+          Math.min(value, Math.max(0, currentScrollHeight - clientHeight))
+        )
+      }
+    })
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => clientHeight })
     Object.defineProperty(el, 'scrollHeight', {
       configurable: true,
       get: () => currentScrollHeight
     })
+    el.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+      const top = typeof options === 'number' ? options : (options?.top ?? 0)
+      currentScrollTop = Math.max(0, Math.min(top, Math.max(0, currentScrollHeight - clientHeight)))
+    }) as unknown as HTMLElement['scrollTo']
 
     const hasMore = ref(true)
     const loadedCount = ref(200)
@@ -263,16 +286,18 @@ describe('AppScrollJump.vue', () => {
     expect(el.scrollTo).not.toHaveBeenCalled()
 
     releaseFirstPage()
-    await new Promise(done => setTimeout(done, 30))
+    await new Promise(done => setTimeout(done, 80))
     await nextTick()
 
     expect(loadMorePage).toHaveBeenCalledTimes(2)
     expect(bottomBtn!.disabled).toBe(false)
     expect(toast.toasts.value).toHaveLength(0)
-    expect(el.scrollTo).toHaveBeenCalledTimes(1)
+    // 真底瞬时收敛：高度稳定时一轮即可；须滚到最终 scrollHeight
+    expect(el.scrollTo).toHaveBeenCalled()
     expect(el.scrollTo).toHaveBeenCalledWith(
-      expect.objectContaining({ top: 3000, behavior: expect.any(String) })
+      expect.objectContaining({ top: 3000, behavior: 'auto' })
     )
+    expect(Math.abs(currentScrollTop - (currentScrollHeight - clientHeight))).toBeLessThanOrEqual(2)
     resetAppToastStateForTests()
   })
 
@@ -359,14 +384,14 @@ describe('AppScrollJump.vue', () => {
     await nextTick()
 
     root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
-    await new Promise(done => setTimeout(done, 20))
+    await new Promise(done => setTimeout(done, 80))
     await nextTick()
 
     expect(toast.toasts.value[0]?.tone).toBe('error')
     expect(toast.toasts.value[0]?.message).toBe('Network failed')
-    expect(el.scrollTo).toHaveBeenCalledTimes(1)
+    expect(el.scrollTo).toHaveBeenCalled()
     expect(el.scrollTo).toHaveBeenCalledWith(
-      expect.objectContaining({ top: 1000, behavior: expect.any(String) })
+      expect.objectContaining({ top: 1000, behavior: 'auto' })
     )
     resetAppToastStateForTests()
   })
