@@ -1,3 +1,4 @@
+import { ensureMemoryItemsActiveIndexBackfill } from '@/application/memory/ensure-memory-items-active-index-backfill'
 import { scheduleColdStartPipeline } from '@/application/onboarding/cold-start-pipeline-service'
 import { maybeUploadDualThreadSketch } from '@/application/recall/dual-thread-learning-service'
 import { refreshClueLlmCompleterFromDevConfig } from '@/application/recall/refresh-clue-llm-completer'
@@ -173,6 +174,9 @@ async function bootstrapDeferred(settings: UserSettings): Promise<void> {
   })
 
   scheduleColdStartPipeline()
+  void ensureMemoryItemsActiveIndexBackfill().catch(error => {
+    logger.warn('Background', '活条目稀疏索引存量回填失败（静默，读路径已兜底）', error)
+  })
   // P2-06：浏览习惯刷新挂载走延后步（与 listener 注册解耦）
   void armBehaviorHistoryRefreshOnBootstrap().catch(error => {
     logger.warn('Background', 'bootstrap 挂载浏览习惯刷新失败（静默）', error)

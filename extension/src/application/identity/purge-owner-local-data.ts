@@ -12,7 +12,11 @@ import {
 } from '@/application/behavior/import-behavior-history-service'
 import { normalizeOwnerBucketId } from '@/core/identity/owner-bucket-id'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
-import { EXCERPT_DEDUPE_META_STORE } from '@/infrastructure/indexeddb/constants'
+import {
+  ACTIVE_INDEX_BACKFILL_META_STORE,
+  EXCERPT_DEDUPE_META_STORE,
+  SAVED_AT_BACKFILL_META_STORE
+} from '@/infrastructure/indexeddb/constants'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
@@ -160,12 +164,22 @@ export async function purgeOwnerLocalData(
     await runPurgeStep('excerpt_dedupe_meta', failedSteps, async () => {
       await initializeMemoryDatabase()
       await indexedDBManager.withTransaction(
-        EXCERPT_DEDUPE_META_STORE,
+        [EXCERPT_DEDUPE_META_STORE, SAVED_AT_BACKFILL_META_STORE, ACTIVE_INDEX_BACKFILL_META_STORE],
         'readwrite',
         async transaction => {
           await requestToPromise(
             transaction.objectStore(EXCERPT_DEDUPE_META_STORE).delete(canonicalOwnerId)
           )
+          if (transaction.objectStoreNames.contains(SAVED_AT_BACKFILL_META_STORE)) {
+            await requestToPromise(
+              transaction.objectStore(SAVED_AT_BACKFILL_META_STORE).delete(canonicalOwnerId)
+            )
+          }
+          if (transaction.objectStoreNames.contains(ACTIVE_INDEX_BACKFILL_META_STORE)) {
+            await requestToPromise(
+              transaction.objectStore(ACTIVE_INDEX_BACKFILL_META_STORE).delete(canonicalOwnerId)
+            )
+          }
         }
       )
     })

@@ -20,6 +20,14 @@ const memoryItemBaseSchema = z.object({
    * 旧库回填前可缺省。
    */
   savedAt: z.iso.datetime().optional(),
+  /**
+   * 落盘衍生稀疏活跃索引键（仅未软删行写入 = updatedAt；软删行缺省，使 IDB 稀疏索引 100% 跳过墓碑；不上云）。
+   */
+  activeUpdatedAt: z.iso.datetime().optional(),
+  /**
+   * 落盘衍生稀疏活跃索引键（仅未软删行写入 = savedAt；软删行缺省，使 IDB 稀疏索引 100% 跳过墓碑；不上云）。
+   */
+  activeSavedAt: z.iso.datetime().optional(),
   /** 最近更新时间（ISO） */
   updatedAt: z.iso.datetime(),
   /** 软删时间；null/缺省 = 未删 */

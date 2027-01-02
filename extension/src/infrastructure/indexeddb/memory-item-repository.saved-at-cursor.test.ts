@@ -676,7 +676,8 @@ describe('0101-25 P1：savedAt 索引基建、v18 零扫表升库、回填门控
         const lightCountMs = performance.now() - tLight0
         expect(lightCount).toBe(total)
 
-        // 1 万库对比全行 Zod 计数，避免 5 万库全行 Zod 在 fake-indexeddb 单测超时
+        // 2-102-11 起 countActiveByOwner 也已升级为稀疏索引 / 轻量批量计数（无全行 Zod），
+        // 此处验证两者计数完全一致且均为轻量耗时
         let fullCountMs: number | null = null
         if (total <= 10_000) {
           const tFull0 = performance.now()
@@ -696,9 +697,10 @@ describe('0101-25 P1：savedAt 索引基建、v18 零扫表升库、回填门控
       expect(bench50k.secondPage.reads).toBeLessThanOrEqual(PAGE_SIZE + 2)
       expect(bench50k.deepPage.reads).toBeLessThanOrEqual(PAGE_SIZE + 2)
 
-      // 轻量计数应显著快于全行 Zod 计数
+      // countActiveByOwner 与 countActiveByOwnerLightweight 均已走轻量计数（无全行 Zod）
       expect(bench10k.fullCountMs).not.toBeNull()
-      expect(bench10k.lightCountMs).toBeLessThan(bench10k.fullCountMs!)
+      expect(bench10k.lightCountMs).toBeLessThan(2000)
+      expect(bench10k.fullCountMs!).toBeLessThan(2000)
 
       console.info('[0101-25 P1 bench]', {
         pageSize: PAGE_SIZE,

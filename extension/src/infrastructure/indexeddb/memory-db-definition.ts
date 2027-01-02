@@ -1,11 +1,16 @@
 import {
+  ACTIVE_INDEX_BACKFILL_META_STORE,
   KEYWORD_INDEX_META_STORE,
   KEYWORD_POSTING_STORE,
   MEMORY_DATABASE_NAME,
   MEMORY_DATABASE_VERSION,
   MEMORY_ITEM_INDEX_BY_OWNER,
+  MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_SAVED_AT,
+  MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_CHROME_BOOKMARK,
   MEMORY_ITEM_INDEX_BY_OWNER_SAVED_AT,
+  MEMORY_ITEM_INDEX_BY_OWNER_TYPE_ACTIVE_SAVED_AT,
+  MEMORY_ITEM_INDEX_BY_OWNER_TYPE_ACTIVE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_SAVED_AT,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED,
@@ -359,6 +364,37 @@ export function upgradeMemoryDatabase(
     }
     if (!database.objectStoreNames.contains(SAVED_AT_BACKFILL_META_STORE)) {
       database.createObjectStore(SAVED_AT_BACKFILL_META_STORE, { keyPath: 'ownerId' })
+    }
+  }
+
+  // v19：活条目稀疏索引 + 回填完成标记 meta（build-only + contains guard；绝不扫 memory_items，ADR-022）。
+  if (oldVersion < 19 && newVersion >= 19) {
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_UPDATED)) {
+      store.createIndex(MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_UPDATED, ['ownerId', 'activeUpdatedAt'], {
+        unique: false
+      })
+    }
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_ACTIVE_UPDATED)) {
+      store.createIndex(
+        MEMORY_ITEM_INDEX_BY_OWNER_TYPE_ACTIVE_UPDATED,
+        ['ownerId', 'type', 'activeUpdatedAt'],
+        { unique: false }
+      )
+    }
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_SAVED_AT)) {
+      store.createIndex(MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_SAVED_AT, ['ownerId', 'activeSavedAt'], {
+        unique: false
+      })
+    }
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_ACTIVE_SAVED_AT)) {
+      store.createIndex(
+        MEMORY_ITEM_INDEX_BY_OWNER_TYPE_ACTIVE_SAVED_AT,
+        ['ownerId', 'type', 'activeSavedAt'],
+        { unique: false }
+      )
+    }
+    if (!database.objectStoreNames.contains(ACTIVE_INDEX_BACKFILL_META_STORE)) {
+      database.createObjectStore(ACTIVE_INDEX_BACKFILL_META_STORE, { keyPath: 'ownerId' })
     }
   }
 }

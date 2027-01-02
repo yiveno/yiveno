@@ -16,11 +16,14 @@ import { safeParseMemoryItem, type MemoryItem } from '@/core/memory/memory-item'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { noteEntryRepository } from '@/infrastructure/indexeddb/note-entry-repository'
 import {
+  ACTIVE_INDEX_BACKFILL_META_STORE,
+  ACTIVE_INDEX_BACKFILL_SCHEMA_VERSION,
   KEYWORD_INDEX_CANDIDATE_ID_CAP,
   KEYWORD_INDEX_META_STORE,
   KEYWORD_INDEX_SCHEMA_VERSION,
   KEYWORD_POSTING_STORE,
   MEMORY_ITEM_INDEX_BY_OWNER,
+  MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_UPDATED,
   MEMORY_ITEM_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
@@ -291,11 +294,33 @@ export class KeywordIndexRepository {
     await this.ensureReady()
 
     const items = await indexedDBManager.withTransaction(
-      MEMORY_ITEM_STORE,
+      [MEMORY_ITEM_STORE, ACTIVE_INDEX_BACKFILL_META_STORE],
       'readonly',
       async transaction => {
-        const index = transaction.objectStore(MEMORY_ITEM_STORE).index(MEMORY_ITEM_INDEX_BY_OWNER)
-        const range = IDBKeyRange.only(ownerId)
+        const store = transaction.objectStore(MEMORY_ITEM_STORE)
+        let useActiveIndex = false
+        if (
+          store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_UPDATED) &&
+          transaction.objectStoreNames.contains(ACTIVE_INDEX_BACKFILL_META_STORE)
+        ) {
+          const rawMeta = await requestToPromise(
+            transaction.objectStore(ACTIVE_INDEX_BACKFILL_META_STORE).get(ownerId)
+          )
+          if (rawMeta && typeof rawMeta === 'object') {
+            const bag = rawMeta as Record<string, unknown>
+            useActiveIndex =
+              bag.ownerId === ownerId &&
+              bag.schemaVersion === ACTIVE_INDEX_BACKFILL_SCHEMA_VERSION &&
+              typeof bag.completedAt === 'string' &&
+              bag.completedAt.length > 0
+          }
+        }
+        const index = useActiveIndex
+          ? store.index(MEMORY_ITEM_INDEX_BY_OWNER_ACTIVE_UPDATED)
+          : store.index(MEMORY_ITEM_INDEX_BY_OWNER)
+        const range = useActiveIndex
+          ? IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
+          : IDBKeyRange.only(ownerId)
         const collected: MemoryItem[] = []
         await new Promise<void>((resolve, reject) => {
           const request = index.openCursor(range)
@@ -305,7 +330,16 @@ export class KeywordIndexRepository {
               resolve()
               return
             }
-            const item = safeParseMemoryItem(cursor.value)
+            const raw = cursor.value
+            if (
+              raw != null &&
+              typeof raw === 'object' &&
+              (raw as Record<string, unknown>).deletedAt != null
+            ) {
+              cursor.continue()
+              return
+            }
+            const item = safeParseMemoryItem(raw)
             if (item && item.deletedAt == null) {
               collected.push(item)
             }
