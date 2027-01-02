@@ -34,4 +34,31 @@ describe('sync-push-backoff', () => {
     expect(isPushBackoffActive(backoff, Date.parse('2026-01-01T00:00:30.000Z'))).toBe(true)
     expect(isPushBackoffActive(backoff, Date.parse('2026-01-01T00:01:00.000Z'))).toBe(false)
   })
+
+  it('9-102-2：429 Retry-After 优先于指数退避并按 [1s, MAX] 钳位', () => {
+    const nowMs = Date.parse('2026-01-01T00:00:00.000Z')
+    const honored = buildNextPushBackoff({
+      previous: undefined,
+      nowMs,
+      lastErrorCode: 'sync_rate_limited',
+      retryAfterMs: 45_000
+    })
+    expect(honored.attemptCount).toBe(1)
+    expect(honored.lastErrorCode).toBe('sync_rate_limited')
+    expect(Date.parse(honored.nextRetryAt)).toBe(nowMs + 45_000)
+
+    const clampedMin = buildNextPushBackoff({
+      previous: undefined,
+      nowMs,
+      retryAfterMs: 200
+    })
+    expect(Date.parse(clampedMin.nextRetryAt)).toBe(nowMs + 1_000)
+
+    const clampedMax = buildNextPushBackoff({
+      previous: undefined,
+      nowMs,
+      retryAfterMs: MEMORY_SYNC_PUSH_BACKOFF_MAX_MS * 10
+    })
+    expect(Date.parse(clampedMax.nextRetryAt)).toBe(nowMs + MEMORY_SYNC_PUSH_BACKOFF_MAX_MS)
+  })
 })

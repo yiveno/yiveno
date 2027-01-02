@@ -36,6 +36,7 @@ import {
   type UserPreferenceAsset
 } from '../schemas/sync-asset'
 import { denyUnlessActivePro } from '../services/memory/require-pro-for-sync'
+import { enforceSyncWriteRateLimit } from '../services/sync/sync-write-rate-limit'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -229,6 +230,8 @@ memorySyncRouter.post('/pull', async c => {
 memorySyncRouter.post('/push', async c => {
   const denied = await requireProForSync(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'memory_sync_push')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown
@@ -289,6 +292,8 @@ memorySyncRouter.post('/push', async c => {
 memorySyncRouter.post('/replace', async c => {
   const denied = await requireProForSync(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'memory_sync_replace')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown
@@ -336,6 +341,8 @@ memorySyncRouter.post('/replace', async c => {
 memorySyncRouter.post('/restore-latest-backup', async c => {
   const denied = await requireProForSync(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'memory_sync_restore_backup')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   try {
@@ -431,6 +438,8 @@ memorySyncRouter.post('/assets/pull', async c => {
 memorySyncRouter.post('/assets/push', async c => {
   const denied = await requireProForSync(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'memory_sync_assets_push')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown
@@ -494,6 +503,8 @@ const DeviceWatermarkBodySchema = z.object({
 memorySyncRouter.post('/device/watermark', async c => {
   const denied = await requireProForSync(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'memory_sync_device_watermark')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown

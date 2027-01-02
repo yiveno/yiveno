@@ -4,9 +4,14 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { PushDeadLetters } from '@/core/identity/sync-push-dead-letter'
+import { isPushDeadLetterBlocking } from '@/core/identity/sync-push-dead-letter'
 import { scrubMemoryItemsForPersist } from '@/core/memory/enrich-memory-clues'
 import { gateReplaceDestructiveShrink } from '@/core/memory/gate-replace-destructive-shrink'
-import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
+import {
+  filterCloudSyncableMemoryItems,
+  isCloudSyncableMemoryItem
+} from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import type { AccountSyncErrorCode } from '@/core/messaging/account-sync-messages'
 import {
@@ -14,7 +19,11 @@ import {
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
 import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
-import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import {
+  memoryItemRepository,
+  type ListPageByUpdatedAtCursorResult,
+  type MemoryItemUpdatedAtCursor
+} from '@/infrastructure/indexeddb/memory-item-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -228,4 +237,138 @@ export async function loadLocalItemsForIncrementalSync(input: {
   }
 
   return [...localById.values()]
+}
+
+/**
+ * pull 单页落盘前按 remote id 点查本机命中行（内存严格有界于单页 remote 条数，禁全表读）。
+ */
+export async function loadLocalItemsByIdsForPullPage(input: {
+  accountId: string
+  remoteItems: readonly MemoryItem[]
+}): Promise<MemoryItem[]> {
+  if (input.remoteItems.length === 0) {
+    return []
+  }
+  const ids = [...new Set(input.remoteItems.map(item => item.id))]
+  if (typeof memoryItemRepository.getManyByIds === 'function') {
+    return memoryItemRepository.getManyByIds(ids, input.accountId, { includeDeleted: true })
+  }
+  const found: MemoryItem[] = []
+  for (const id of ids) {
+    const existing = await memoryItemRepository.getById(id, input.accountId, {
+      includeDeleted: true
+    })
+    if (existing) {
+      found.push(existing)
+    }
+  }
+  return found
+}
+
+function compareUpdatedAtCursorAsc(
+  a: { updatedAt: string; id: string },
+  b: { updatedAt: string; id: string }
+): number {
+  if (a.updatedAt !== b.updatedAt) {
+    return a.updatedAt < b.updatedAt ? -1 : 1
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+/**
+ * 增量 / 首次大同步 push 本地按 (updatedAt, id) 复合游标读单批。
+ * 生产与 fake-indexeddb 恒走 `listPageByUpdatedAtCursor`；仅当历史单测局部 mock 缺该方法时回退切片适配。
+ */
+export async function readLocalPushBatchPage(input: {
+  accountId: string
+  cursor?: MemoryItemUpdatedAtCursor | null
+  updatedAtGte?: string
+  limit: number
+}): Promise<ListPageByUpdatedAtCursorResult> {
+  if (typeof memoryItemRepository.listPageByUpdatedAtCursor === 'function') {
+    return memoryItemRepository.listPageByUpdatedAtCursor({
+      ownerId: input.accountId,
+      cursor: input.cursor ?? null,
+      ...(input.updatedAtGte ? { updatedAtGte: input.updatedAtGte } : {}),
+      limit: input.limit,
+      includeDeleted: true,
+      syncableOnly: true
+    })
+  }
+
+  // 仅兼容局部 mock memoryItemRepository 的历史单测
+  const lowerBound = input.cursor?.updatedAt ?? input.updatedAtGte
+  const raw = lowerBound
+    ? await memoryItemRepository.listByOwnerUpdatedAfter(input.accountId, lowerBound, {
+        includeDeleted: true
+      })
+    : await memoryItemRepository.listAllByOwnerId(input.accountId, { includeDeleted: true })
+  const sorted = raw
+    .filter(item => isCloudSyncableMemoryItem(item))
+    .sort(compareUpdatedAtCursorAsc)
+    .filter(item => {
+      if (input.cursor) {
+        return compareUpdatedAtCursorAsc(item, input.cursor) > 0
+      }
+      if (input.updatedAtGte) {
+        return item.updatedAt >= input.updatedAtGte
+      }
+      return true
+    })
+
+  const limit = Math.max(0, Math.trunc(input.limit))
+  const hasMore = sorted.length > limit
+  const items = hasMore ? sorted.slice(0, limit) : sorted
+  const last = items[items.length - 1]
+  return {
+    items,
+    nextCursor: hasMore && last ? { updatedAt: last.updatedAt, id: last.id } : null,
+    hasMore
+  }
+}
+
+/**
+ * 统计 push 段真实候选总数（供进度分母使用，不造假分母、不物化全表）。
+ */
+export async function countLocalPushCandidates(input: {
+  accountId: string
+  cursor?: MemoryItemUpdatedAtCursor | null
+  updatedAtGte?: string
+  pushDeadLetters?: PushDeadLetters
+}): Promise<number> {
+  if (typeof memoryItemRepository.countSyncablePushCandidates === 'function') {
+    return memoryItemRepository.countSyncablePushCandidates({
+      ownerId: input.accountId,
+      cursor: input.cursor ?? null,
+      ...(input.updatedAtGte ? { updatedAtGte: input.updatedAtGte } : {}),
+      ...(input.pushDeadLetters ? { pushDeadLetters: input.pushDeadLetters } : {})
+    })
+  }
+
+  // 仅兼容局部 mock memoryItemRepository 的历史单测
+  const lowerBound = input.cursor?.updatedAt ?? input.updatedAtGte
+  const raw = lowerBound
+    ? await memoryItemRepository.listByOwnerUpdatedAfter(input.accountId, lowerBound, {
+        includeDeleted: true
+      })
+    : await memoryItemRepository.listAllByOwnerId(input.accountId, { includeDeleted: true })
+
+  let count = 0
+  for (const item of raw) {
+    if (!isCloudSyncableMemoryItem(item)) {
+      continue
+    }
+    if (input.cursor) {
+      if (compareUpdatedAtCursorAsc(item, input.cursor) <= 0) {
+        continue
+      }
+    } else if (input.updatedAtGte && item.updatedAt < input.updatedAtGte) {
+      continue
+    }
+    if (isPushDeadLetterBlocking(input.pushDeadLetters?.[item.id], item.updatedAt)) {
+      continue
+    }
+    count += 1
+  }
+  return count
 }

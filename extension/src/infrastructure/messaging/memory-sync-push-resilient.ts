@@ -31,6 +31,13 @@ export type ResilientPushResult = {
   isolated: IsolatedPushItem[]
 }
 
+/** 弹性 push 逐批进度回调载荷（含本批连续前缀落盘所需的条目与隔离结果）。 */
+export type ResilientPushBatchProgress = MemorySyncPushBatchProgress & {
+  batchSlice: readonly MemoryItem[]
+  batchPushedItems: readonly MemoryItem[]
+  batchIsolated: readonly IsolatedPushItem[]
+}
+
 /**
  * 瞬时/鉴权失败且已有部分成功：调用方应先推进已成功水位，再按 cause 退避或联动。
  */
@@ -87,7 +94,7 @@ function isQuotaExceededError(error: unknown): boolean {
   return name === 'QuotaExceededError' || /QuotaExceeded/i.test(message)
 }
 
-/** 5xx / 网络 / 超时 / 中止 → 瞬时，进退避不进死信。 */
+/** 429 / 5xx / 网络 / 超时 / 中止 → 瞬时，进退避不进死信。 */
 export function isTransientPushFailure(error: unknown): boolean {
   // P2-06：QuotaExceeded 不进 pushBackoff（确定性本地配额，非瞬时网络）
   if (isQuotaExceededError(error)) {
@@ -104,7 +111,11 @@ export function isTransientPushFailure(error: unknown): boolean {
   ) {
     return true
   }
-  if (error.failureKind === 'http' && error.status != null && error.status >= 500) {
+  if (
+    error.failureKind === 'http' &&
+    error.status != null &&
+    (error.status === 429 || error.status >= 500)
+  ) {
     return true
   }
   return false
@@ -240,7 +251,7 @@ export async function pushRemoteMemoryItemsResilient(
   accessToken: string,
   items: readonly MemoryItem[],
   options?: {
-    onBatchProgress?: (progress: MemorySyncPushBatchProgress) => void | Promise<void>
+    onBatchProgress?: (progress: ResilientPushBatchProgress) => void | Promise<void>
   }
 ): Promise<ResilientPushResult> {
   const startedAt = flowStart('MemorySync', 'push 云端（弹性）', { count: items.length })
@@ -259,7 +270,13 @@ export async function pushRemoteMemoryItemsResilient(
         const part = await pushSliceWithBinarySplit(accessToken, slice)
         acc = mergeResults(acc, part)
         if (options?.onBatchProgress) {
-          await options.onBatchProgress({ processed: acc.written, total })
+          await options.onBatchProgress({
+            processed: acc.written,
+            total,
+            batchSlice: slice,
+            batchPushedItems: part.pushedItems,
+            batchIsolated: part.isolated
+          })
         }
       } catch (error) {
         rethrowWithPartial(acc, error)

@@ -19,6 +19,7 @@ import {
   UserMediaRefAssetSchema
 } from '../schemas/sync-media'
 import { denyUnlessActivePro } from '../services/memory/require-pro-for-sync'
+import { enforceSyncWriteRateLimit } from '../services/sync/sync-write-rate-limit'
 import { recordMediaSyncProbe } from '../services/media/media-sync-probe'
 import {
   headMediaObject,
@@ -128,6 +129,8 @@ mediaSyncRouter.post('/refs/pull', async c => {
 mediaSyncRouter.post('/refs/push', async c => {
   const denied = await requireProForMedia(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'media_refs_push')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown
@@ -164,6 +167,8 @@ mediaSyncRouter.post('/refs/push', async c => {
 mediaSyncRouter.post('/presign/put', async c => {
   const denied = await requireProForMedia(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'media_presign_put')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown
@@ -216,6 +221,8 @@ mediaSyncRouter.post('/presign/put', async c => {
 mediaSyncRouter.post('/presign/confirm', async c => {
   const denied = await requireProForMedia(c)
   if (denied) return denied
+  const limited = await enforceSyncWriteRateLimit(c, 'media_presign_confirm')
+  if (limited) return limited
 
   const userId = c.get('supabaseUserId')
   let body: unknown

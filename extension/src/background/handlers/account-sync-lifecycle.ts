@@ -22,7 +22,7 @@ import {
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { UserPreferenceLimitError } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { logger } from '@/infrastructure/logging/logger'
-import type { SyncPrefs } from '@/core/identity/sync-prefs'
+import type { MemoryPullCursor, SyncPrefs } from '@/core/identity/sync-prefs'
 import type { PushDeadLetters } from '@/core/identity/sync-push-dead-letter'
 import type { ResilientPushResult } from '@/infrastructure/messaging/memory-sync-push-resilient'
 
@@ -211,10 +211,13 @@ export async function persistSyncPrefsAfterPush(input: {
   base: SyncPrefs
   lastPulledAt: string | undefined
   lastPushedAt: string | undefined
+  lastPushCursor?: MemoryPullCursor | undefined
   pushDeadLetters: PushDeadLetters | undefined
   clearBackoff: boolean
   /** pull 拉全完成后物理移除续拉游标 */
   clearLastPullCursor?: boolean
+  /** push 整轮推完后物理移除续推游标 */
+  clearLastPushCursor?: boolean
 }): Promise<SyncPrefs> {
   const next: SyncPrefs = { ...input.base }
   if (input.lastPulledAt) {
@@ -226,6 +229,11 @@ export async function persistSyncPrefsAfterPush(input: {
     next.lastPushedAt = input.lastPushedAt
   } else {
     delete next.lastPushedAt
+  }
+  if (input.clearLastPushCursor) {
+    delete next.lastPushCursor
+  } else if (input.lastPushCursor) {
+    next.lastPushCursor = input.lastPushCursor
   }
   if (input.pushDeadLetters && Object.keys(input.pushDeadLetters).length > 0) {
     next.pushDeadLetters = input.pushDeadLetters

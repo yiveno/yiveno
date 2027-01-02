@@ -182,7 +182,8 @@ export const WORKER_OPTIONAL_KEYS = Object.freeze([
   'AI_GATEWAY_TOKEN',
   /** 仅 gateway-compat deepseek/；原生路径不读；可经 .dev.vars.local 注入 */
   'DEEPSEEK_API_KEY',
-  'SUBSCRIPTION_RECONCILE_SCHEDULED_ENABLED'
+  'SUBSCRIPTION_RECONCILE_SCHEDULED_ENABLED',
+  'SYNC_WRITE_RATE_LIMIT_PER_MIN'
 ])
 
 /** @type {readonly string[]} */

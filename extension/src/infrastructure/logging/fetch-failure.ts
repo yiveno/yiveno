@@ -114,6 +114,8 @@ export class FetchFailureError extends Error {
   /** push 部分失败：实际 upsert 写入条数 */
   readonly written?: number
   readonly failedCount?: number
+  /** 429 / 503 服务端返回的 Retry-After（毫秒） */
+  readonly retryAfterMs?: number
 
   constructor(input: {
     failureKind: FetchFailureKind
@@ -124,6 +126,7 @@ export class FetchFailureError extends Error {
     confirmedCount?: number
     written?: number
     failedCount?: number
+    retryAfterMs?: number
   }) {
     super(input.message)
     this.name = 'FetchFailureError'
@@ -143,7 +146,36 @@ export class FetchFailureError extends Error {
     if (input.failedCount !== undefined) {
       this.failedCount = input.failedCount
     }
+    if (input.retryAfterMs !== undefined) {
+      this.retryAfterMs = input.retryAfterMs
+    }
   }
+}
+
+/**
+ * 解析 HTTP Retry-After 头（支持非负整数秒或 HTTP-date）；无法解析返回 undefined。
+ */
+export function parseRetryAfterMs(
+  headerValue: string | null,
+  nowMs = Date.now()
+): number | undefined {
+  if (!headerValue) {
+    return undefined
+  }
+  const trimmed = headerValue.trim()
+  if (!trimmed) {
+    return undefined
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10)
+    return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined
+  }
+  const parsedDate = Date.parse(trimmed)
+  if (Number.isFinite(parsedDate)) {
+    const delta = parsedDate - nowMs
+    return delta > 0 ? delta : undefined
+  }
+  return undefined
 }
 
 /**
@@ -170,6 +202,7 @@ export function httpFetchFailure(
     confirmedCount?: number
     written?: number
     failedCount?: number
+    retryAfterMs?: number
   }
 ): FetchFailureError {
   const sanitized = sanitizeUrlForLog(url)
@@ -181,7 +214,8 @@ export function httpFetchFailure(
     detail: buildFetchFailureDetail('http', sanitized, status),
     ...(extras?.confirmedCount !== undefined ? { confirmedCount: extras.confirmedCount } : {}),
     ...(extras?.written !== undefined ? { written: extras.written } : {}),
-    ...(extras?.failedCount !== undefined ? { failedCount: extras.failedCount } : {})
+    ...(extras?.failedCount !== undefined ? { failedCount: extras.failedCount } : {}),
+    ...(extras?.retryAfterMs !== undefined ? { retryAfterMs: extras.retryAfterMs } : {})
   })
 }
 

@@ -348,6 +348,34 @@ export interface ListPageBySavedAtCursorResult {
   usedSavedAtIndex: boolean
 }
 
+/** updatedAt 复合游标：按 (updatedAt ASC, id ASC) 稳定分页读取（增量/首次大同步 push 用）。 */
+export interface MemoryItemUpdatedAtCursor {
+  /** 上页末条目的 updatedAt（ISO） */
+  updatedAt: string
+  /** 上页末条目的 id（同 updatedAt 时的稳定 tie-breaker） */
+  id: string
+}
+
+export interface ListPageByUpdatedAtCursorOptions {
+  ownerId: string
+  /** 页大小（默认 200；<= 0 返回空页） */
+  limit?: number
+  /** 严格大于该复合游标 (updatedAt, id) 的条目 */
+  cursor?: MemoryItemUpdatedAtCursor | null
+  /** 下界 updatedAt >= updatedAtGte（无 cursor 时生效，用于增量水位窗） */
+  updatedAtGte?: string
+  /** 默认 true（同步 push 需含软删墓碑） */
+  includeDeleted?: boolean
+  /** 默认 false；true 时仅返回云同步面条目（ADR-017 · 仅摘录），避免书签占满页配额 */
+  syncableOnly?: boolean
+}
+
+export interface ListPageByUpdatedAtCursorResult {
+  items: MemoryItem[]
+  nextCursor: MemoryItemUpdatedAtCursor | null
+  hasMore: boolean
+}
+
 /**
  * 金库 LIST query 命中：归一化后子串包含（OR）。
  * 字段：标题 / 摘录正文 / 附注 / URL 全文。
@@ -2917,6 +2945,174 @@ export class MemoryItemRepository {
         }
       }
       return items
+    })
+  }
+
+  /**
+   * 按 `by_owner_updated` 索引以 `(updatedAt ASC, id ASC)` 复合游标分页读取。
+   * - 单页内存严格有界（O(limit)），不物化全表；
+   * - 同 updatedAt 集群优先走 `continuePrimaryKey` 跳转，跨批零漏推；
+   * - `limit + 1` 探测 `hasMore`。
+   */
+  async listPageByUpdatedAtCursor(
+    options: ListPageByUpdatedAtCursorOptions
+  ): Promise<ListPageByUpdatedAtCursorResult> {
+    await this.ensureReady()
+    const { ownerId } = options
+    const rawLimit = options.limit ?? 200
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(0, Math.trunc(rawLimit))
+      : rawLimit > 0
+        ? Number.MAX_SAFE_INTEGER
+        : 0
+    if (limit === 0) {
+      return { items: [], nextCursor: null, hasMore: false }
+    }
+
+    const includeDeleted = options.includeDeleted ?? true
+    const syncableOnly = options.syncableOnly ?? false
+    const cursor = options.cursor ?? null
+    const lowerUpdatedAt = cursor ? cursor.updatedAt : (options.updatedAtGte ?? '')
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
+      const range = IDBKeyRange.bound([ownerId, lowerUpdatedAt], [ownerId, '\uffff'], false, false)
+
+      const collected: MemoryItem[] = []
+      let triedPrimaryKeyJump = false
+
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range, 'next')
+        request.onsuccess = () => {
+          const idbCursor = request.result
+          if (!idbCursor) {
+            resolve()
+            return
+          }
+
+          const key = idbCursor.key as unknown[]
+          const entryUpdatedAt = String(key[1] ?? '')
+          const entryId = String(idbCursor.primaryKey)
+
+          if (cursor && entryUpdatedAt === cursor.updatedAt && entryId <= cursor.id) {
+            if (
+              !triedPrimaryKeyJump &&
+              entryId < cursor.id &&
+              typeof idbCursor.continuePrimaryKey === 'function'
+            ) {
+              triedPrimaryKeyJump = true
+              try {
+                idbCursor.continuePrimaryKey([ownerId, cursor.updatedAt], cursor.id)
+                return
+              } catch {
+                // 环境不支持或键序边界时回退顺序 continue
+              }
+            }
+            idbCursor.continue()
+            return
+          }
+
+          const item = safeParseMemoryItem(idbCursor.value)
+          if (
+            item &&
+            (includeDeleted || item.deletedAt == null) &&
+            (!syncableOnly || isCloudSyncableMemoryItem(item))
+          ) {
+            collected.push(item)
+            if (collected.length > limit) {
+              resolve()
+              return
+            }
+          }
+
+          idbCursor.continue()
+        }
+        request.onerror = () =>
+          reject(request.error ?? new Error('IndexedDB updatedAt 复合游标读取失败'))
+      })
+
+      const hasMore = collected.length > limit
+      const items = hasMore ? collected.slice(0, limit) : collected
+      const last = items[items.length - 1]
+      const nextCursor: MemoryItemUpdatedAtCursor | null =
+        hasMore && last ? { updatedAt: last.updatedAt, id: last.id } : null
+
+      return { items, nextCursor, hasMore }
+    })
+  }
+
+  /**
+   * 轻量计数待推云同步面候选条数（游标计数，不物化数组、不跑全行 Zod）。
+   * 与 `listPageByUpdatedAtCursor(syncableOnly: true, includeDeleted: true)` 及死信排除同口径，
+   * 用于 push 进度段开段真实分母。
+   */
+  async countSyncablePushCandidates(options: {
+    ownerId: string
+    cursor?: MemoryItemUpdatedAtCursor | null
+    updatedAtGte?: string
+    pushDeadLetters?: Readonly<Record<string, { updatedAtAtFailure: string }>>
+  }): Promise<number> {
+    await this.ensureReady()
+    const { ownerId } = options
+    const cursor = options.cursor ?? null
+    const lowerUpdatedAt = cursor ? cursor.updatedAt : (options.updatedAtGte ?? '')
+    const deadLetters = options.pushDeadLetters
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
+      const range = IDBKeyRange.bound([ownerId, lowerUpdatedAt], [ownerId, '\uffff'], false, false)
+
+      let count = 0
+      let triedPrimaryKeyJump = false
+
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range, 'next')
+        request.onsuccess = () => {
+          const idbCursor = request.result
+          if (!idbCursor) {
+            resolve()
+            return
+          }
+
+          const key = idbCursor.key as unknown[]
+          const entryUpdatedAt = String(key[1] ?? '')
+          const entryId = String(idbCursor.primaryKey)
+
+          if (cursor && entryUpdatedAt === cursor.updatedAt && entryId <= cursor.id) {
+            if (
+              !triedPrimaryKeyJump &&
+              entryId < cursor.id &&
+              typeof idbCursor.continuePrimaryKey === 'function'
+            ) {
+              triedPrimaryKeyJump = true
+              try {
+                idbCursor.continuePrimaryKey([ownerId, cursor.updatedAt], cursor.id)
+                return
+              } catch {
+                // 回退顺序 continue
+              }
+            }
+            idbCursor.continue()
+            return
+          }
+
+          const light = lightParseMemoryItemForSyncCount(idbCursor.value)
+          if (light && isCloudSyncableMemoryItem(light)) {
+            const deadEntry = deadLetters?.[entryId]
+            const blocked = deadEntry != null && deadEntry.updatedAtAtFailure === light.updatedAt
+            if (!blocked) {
+              count += 1
+            }
+          }
+
+          idbCursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 同步候选计数游标失败'))
+      })
+
+      return count
     })
   }
 

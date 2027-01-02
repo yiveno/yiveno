@@ -199,4 +199,71 @@ describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
     expect(agg.syncable).toBe(0)
     expect(agg.pendingPush).toBe(0)
   })
+
+  it('9-102-2：listPageByUpdatedAtCursor 同刻 updatedAt 集群跨多批零漏推零重复', async () => {
+    const sameTs = '2026-05-01T12:00:00.000Z'
+    const total = 520
+    const createdIds: string[] = []
+    for (let i = 0; i < total; i += 1) {
+      const { item } = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: `cluster-${i}`,
+          sourceUrl: `https://example.com/c/${i}`,
+          pageTitle: `c-${i}`,
+          domain: 'example.com'
+        },
+        now: () => sameTs
+      })
+      createdIds.push(item.id)
+    }
+    // 混入一条书签（非云同步面），验证 countSyncablePushCandidates 只计摘录
+    await memoryItemRepository.createBookmark({
+      payload: { title: 'bm', url: 'https://example.com/bm' },
+      now: () => sameTs
+    })
+
+    const countAll = await memoryItemRepository.countSyncablePushCandidates({
+      ownerId: localProfile.localProfileId
+    })
+    expect(countAll).toBe(total)
+
+    const seen: string[] = []
+    let cursor: { updatedAt: string; id: string } | null = null
+    let pages = 0
+    for (;;) {
+      const page = await memoryItemRepository.listPageByUpdatedAtCursor({
+        ownerId: localProfile.localProfileId,
+        cursor,
+        limit: 200,
+        includeDeleted: true,
+        syncableOnly: true
+      })
+      expect(page.items.length).toBeLessThanOrEqual(200)
+      for (const item of page.items) {
+        seen.push(item.id)
+      }
+      pages += 1
+      if (!page.hasMore) {
+        break
+      }
+      expect(page.nextCursor).not.toBeNull()
+      cursor = page.nextCursor
+    }
+
+    expect(pages).toBe(3)
+    expect(seen).toHaveLength(total)
+    expect(new Set(seen).size).toBe(total)
+    expect([...seen].sort()).toEqual([...createdIds].sort())
+    for (let i = 1; i < seen.length; i += 1) {
+      expect(seen[i - 1]! < seen[i]!).toBe(true)
+    }
+
+    // 中途游标计数：跳过前 200 条后剩余应精确为 320
+    const midCursor = { updatedAt: sameTs, id: seen[199]! }
+    const remaining = await memoryItemRepository.countSyncablePushCandidates({
+      ownerId: localProfile.localProfileId,
+      cursor: midCursor
+    })
+    expect(remaining).toBe(total - 200)
+  })
 })

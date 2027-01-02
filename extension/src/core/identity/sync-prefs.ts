@@ -30,6 +30,12 @@ export const SyncPrefsSchema = z.object({
   lastPullCursor: MemoryPullCursorSchema.optional(),
   lastPushedAt: z.string().datetime().optional(),
   /**
+   * 增量/首次大窗 push 中途游标（按 (updatedAt, id) 排他下界）；
+   * 每批成功后随 lastPushedAt 落盘，SW 被杀重开续推不重推已推批、且同刻集群不漏推；
+   * 整轮 push 完成后物理移除。
+   */
+  lastPushCursor: MemoryPullCursorSchema.optional(),
+  /**
    * asset 通道独立水位（ADR-033）；缺失 = 从未对齐。
    * resetSyncPrefsToDefault 整对象替换为默认 → 物理移除（与 lastPushedAt 同纪律）。
    */

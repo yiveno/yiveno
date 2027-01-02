@@ -43,6 +43,18 @@ describe('isTransientPushFailure', () => {
     )
     expect(isTransientPushFailure(new Error('network boom'))).toBe(true)
   })
+
+  it('9-102-2：HTTP 429 识别为瞬时失败（不进死信，进退避）', async () => {
+    const { httpFetchFailure } = await import('@/infrastructure/logging/fetch-failure')
+    const err429 = httpFetchFailure(
+      'http://localhost/api/memory/sync/push',
+      429,
+      'sync_rate_limited',
+      { retryAfterMs: 45_000 }
+    )
+    expect(isTransientPushFailure(err429)).toBe(true)
+    expect(err429.retryAfterMs).toBe(45_000)
+  })
 })
 
 describe('pushRemoteMemoryItemsResilient', () => {
@@ -267,6 +279,47 @@ describe('pushRemoteMemoryItemsResilient', () => {
         items[2]!.id
       ])
       expect(partial.pushedItems.map(item => item.id)).not.toContain(items[3]!.id)
+    }
+  })
+
+  it('9-102-2：第 2 片遇 429 + Retry-After → 不进死信，抛 PartialTransient 且透传 retryAfterMs', async () => {
+    const items = Array.from({ length: 205 }, (_, i) =>
+      makeItem(
+        i + 1,
+        `2026-01-01T00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`
+      )
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { items: Array<{ id: string }> }
+        if (body.items.length === 200) {
+          return new Response(JSON.stringify({ success: true, data: { written: 200 } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        }
+        return new Response(JSON.stringify({ error: 'sync_rate_limited', retryAfterSeconds: 45 }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '45' }
+        })
+      })
+    )
+
+    try {
+      await pushRemoteMemoryItemsResilient('token', items)
+      expect.unreachable('should throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(MemorySyncPushPartialTransientError)
+      const partialErr = error as MemorySyncPushPartialTransientError
+      expect(partialErr.partial.written).toBe(200)
+      expect(partialErr.partial.pushedItems).toHaveLength(200)
+      expect(partialErr.partial.isolated).toEqual([])
+      expect(partialErr.causeError).toMatchObject({
+        status: 429,
+        message: 'sync_rate_limited',
+        retryAfterMs: 45_000
+      })
     }
   })
 })

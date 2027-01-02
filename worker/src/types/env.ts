@@ -199,4 +199,8 @@ export type Env = Cloudflare.Env & {
    * R2 桶名（与 wrangler `bucket_name` 一致；预签名 URL 路径用）。
    */
   MEDIA_R2_BUCKET_NAME?: string
+  /**
+   * Sync 写端点每分钟每 owner 限速阈值（默认 120 批/分钟/owner；KV 非强一致，目标削峰非精确计费）。
+   */
+  SYNC_WRITE_RATE_LIMIT_PER_MIN?: string
 }

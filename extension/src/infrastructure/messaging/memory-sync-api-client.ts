@@ -11,7 +11,8 @@ import {
 import {
   classifyFetchFailure,
   httpFetchFailure,
-  invalidResponseFetchFailure
+  invalidResponseFetchFailure,
+  parseRetryAfterMs
 } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { WORKER_ROUTES } from '@yiveno/types'
@@ -183,10 +184,20 @@ async function memorySyncFetch<T>(
       bodyObj && typeof bodyObj.failedCount === 'number' && Number.isFinite(bodyObj.failedCount)
         ? Math.max(0, Math.floor(bodyObj.failedCount))
         : undefined
+    const headerRetryAfterMs = parseRetryAfterMs(response.headers?.get('retry-after') ?? null)
+    const bodyRetryAfterMs =
+      bodyObj &&
+      typeof bodyObj.retryAfterSeconds === 'number' &&
+      Number.isFinite(bodyObj.retryAfterSeconds) &&
+      bodyObj.retryAfterSeconds > 0
+        ? Math.floor(bodyObj.retryAfterSeconds * 1000)
+        : undefined
+    const retryAfterMs = headerRetryAfterMs ?? bodyRetryAfterMs
     throw httpFetchFailure(url, response.status, errorCode, {
       ...(confirmedCount !== undefined ? { confirmedCount } : {}),
       ...(written !== undefined ? { written } : {}),
-      ...(failedCount !== undefined ? { failedCount } : {})
+      ...(failedCount !== undefined ? { failedCount } : {}),
+      ...(retryAfterMs !== undefined ? { retryAfterMs } : {})
     })
   }
 
