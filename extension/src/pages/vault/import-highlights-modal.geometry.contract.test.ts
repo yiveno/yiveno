@@ -29,8 +29,16 @@ describe('导入划重点弹窗几何契约', () => {
     expect(vue).toMatch(/body-overflow="hidden"/)
   })
 
-  it('导入中展示真实进度条与取消入口（禁假百分比）；预览+完成同舞台 ImportUnboxRitual', () => {
+  it('导入中与拆箱动画共用同弹窗：真实进度条叠于舞台下方并保留取消；完成/取消态切换完整', () => {
     const vue = readFileSync(modalVuePath, 'utf8')
+    expect(vue).not.toContain("phase === 'parsing' || phase === 'importing'")
+    expect(vue).toContain("phase === 'parsing'")
+    expect(vue).toContain('#importing-overlay')
+    expect(vue).toContain('#importing-footer')
+    expect(vue).toContain('data-testid="import-importing-progress"')
+    expect(vue).toContain('data-testid="import-importing-status"')
+    expect(vue).toContain('data-testid="import-importing-cancel"')
+    expect(vue).toContain(':cancelled="Boolean(importReport?.cancelled)"')
     expect(vue).toMatch(/AppLinearProgress/)
     expect(vue).toMatch(/import_importing_progress/)
     expect(vue).toMatch(/importProgress\.done \/ importProgress\.total/)

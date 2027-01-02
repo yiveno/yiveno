@@ -5400,6 +5400,9 @@
   "import_unbox_stage_aria": {
     "message": "搬家纸箱拆箱并将划重点卡片逐格上架到右侧重点本书架的动画"
   },
+  "import_unbox_status_cancelled": {
+    "message": "已取消"
+  },
   "import_unbox_status_undone": {
     "message": "已撤销"
   },
@@ -5411,6 +5414,9 @@
   },
   "import_unbox_title_settled": {
     "message": "已上架至重点本"
+  },
+  "import_unbox_title_cancelled": {
+    "message": "已取消导入"
   },
   "import_unbox_title_undone": {
     "message": "已撤销本批导入"
@@ -5434,6 +5440,20 @@
   },
   "import_undo_owner_mismatch": {
     "message": "该批次属于本机其他账号，无法在此撤销。"
+  },
+  "import_undo_progress": {
+    "message": "正在撤销 $DONE$ / $TOTAL$",
+    "placeholders": {
+      "DONE": {
+        "content": "$1"
+      },
+      "TOTAL": {
+        "content": "$2"
+      }
+    }
+  },
+  "import_undo_progress_aria": {
+    "message": "撤销导入进度"
   },
   "import_undo_result": {
     "message": "已删除 $DELETED$ 条；保留你已修改的 $RETAINED$ 条",

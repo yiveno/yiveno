@@ -14,7 +14,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 const EASE_STD = 'cubic-bezier(0.2, 0, 0, 1)'
 const EASE_EMP = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
-export type ImportUnboxRitualVisualState = 'idle' | 'animating' | 'settled' | 'undoing' | 'undone'
+export type ImportUnboxRitualVisualState =
+  'idle' | 'importing' | 'animating' | 'settled' | 'undoing' | 'undone'
 
 /** 撤销倒放总时长：≤ 上架 totalMs，且封顶 2000ms */
 export function resolveImportUnboxUndoTotalMs(sampling: ImportUnboxSampling): number {
@@ -356,6 +357,237 @@ export function applyImportUnboxSettledVisual(
 /** 撤销终态 = 封箱（货架/失败摞清空）；可关弹窗 */
 export function applyImportUnboxUndoneBox(host: ImportUnboxPlayHost): void {
   applyImportUnboxSealedState(host)
+}
+
+/** 导入中 reduced-motion 静态态：箱盖已开 + 静态书架（无循环飞片） */
+export function applyImportUnboxImportingStatic(host: ImportUnboxPlayHost): void {
+  const m = IMPORT_UNBOX_FLAP_MATRICES
+  host.setPartStyle('parcel-assembly', '1', 'translate(0px, 0px) scaleY(1)')
+  host.setPartStyle('ground-shadow', '0.88', 'scale(0.98)')
+  host.setPartStyle('cavity', '1', 'translate(0px, 0px)')
+  host.setPartStyle('inner-stack', '0.68', 'translate(0px, 4px)')
+  host.setPartStyle('flap-bl-in', '1', m.blInner[0])
+  host.setPartStyle('flap-bl-out', '0', m.blOuter[0])
+  host.setPartStyle('flap-fr-out', '1', m.frOuter[0])
+  host.setPartStyle('flap-br-in', '1', m.brInner[0])
+  host.setPartStyle('flap-br-out', '0', m.brOuter[0])
+  host.setPartStyle('flap-fl-out', '1', m.flOuter[0])
+  host.setPartStyle('seam-crease', '0', 'scaleX(0)')
+  host.setPartStyle('tape-top', '0', 'scaleX(0)')
+  host.setPartStyle('tape-tongue', '0', 'scaleY(0)')
+  host.setPartStyle('tape-curl', '0', 'translate(-70px, -36px) rotate(-42deg) scale(0.8)')
+  host.setPartStyle('shelf-settled-glow', '0')
+  setImportUnboxShelfCards(host.cubbiesLayer, true, 1, 12)
+  setImportUnboxFailedStack(host, false, 0)
+  host.flyingLayer?.replaceChildren()
+}
+
+/**
+ * 导入进行中持续上架循环动画（纯 SVG + WAAPI，仅 transform/opacity，零 JS 量测）：
+ * 1) 撕胶带 + 开箱盖一次（0–580ms）；
+ * 2) 12 张书卡按抛物线以 iterations: Infinity 持续从箱口飞入 12 个书架格口（书架满架后仍不停扔书）；
+ * 3) 书架格口逐层填满，直至宿主切换到完成/已取消态取消循环。
+ */
+export function playImportUnboxImportingLoop(host: ImportUnboxPlayHost): void {
+  const m = IMPORT_UNBOX_FLAP_MATRICES
+  applyImportUnboxSealedState(host)
+
+  host.trackAnim(
+    host.queryPart('tape-tongue'),
+    [
+      { opacity: 1, transform: 'scaleY(1)' },
+      { opacity: 0.9, transform: 'scaleY(0.25)', offset: 0.72 },
+      { opacity: 0, transform: 'scaleY(0)' }
+    ],
+    { delay: 40, duration: 110, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('tape-top'),
+    [
+      { opacity: 1, transform: 'scaleX(1)' },
+      { opacity: 0.95, transform: 'scaleX(0.18)', offset: 0.82 },
+      { opacity: 0, transform: 'scaleX(0)' }
+    ],
+    { delay: 110, duration: 190, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('tape-curl'),
+    [
+      { opacity: 0, transform: 'translate(4px, 4px) rotate(12deg) scale(0.7)' },
+      {
+        opacity: 0.94,
+        transform: 'translate(-22px, -16px) rotate(-14deg) scale(1)',
+        offset: 0.42
+      },
+      {
+        opacity: 0.85,
+        transform: 'translate(-66px, -36px) rotate(-32deg) scale(0.96)',
+        offset: 0.78
+      },
+      { opacity: 0, transform: 'translate(-88px, -44px) rotate(-46deg) scale(0.75)' }
+    ],
+    { delay: 100, duration: 220, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('seam-crease'),
+    [
+      { opacity: 1, transform: 'scaleX(1)' },
+      { opacity: 0, transform: 'scaleX(0)' }
+    ],
+    { delay: 220, duration: 90, easing: EASE_STD }
+  )
+
+  host.trackAnim(
+    host.queryPart('flap-fl-out'),
+    [
+      { opacity: 1, transform: m.flOuter[4] },
+      { opacity: 1, transform: m.flOuter[3], offset: 0.22 },
+      { opacity: 1, transform: m.flOuter[2], offset: 0.5 },
+      { opacity: 1, transform: m.flOuter[1], offset: 0.76 },
+      { opacity: 1, transform: m.flOuter[0] }
+    ],
+    { delay: 260, duration: 200, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('flap-br-out'),
+    [
+      { opacity: 1, transform: m.brOuter[3] },
+      { opacity: 1, transform: m.brOuter[2], offset: 0.36 },
+      { opacity: 1, transform: m.brOuter[1], offset: 0.72 },
+      { opacity: 1, transform: m.brOuter[0], offset: 0.96 },
+      { opacity: 0, transform: m.brOuter[0] }
+    ],
+    { delay: 280, duration: 110, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('flap-br-in'),
+    [
+      { opacity: 0, transform: m.brInner[3] },
+      { opacity: 1, transform: m.brInner[3], offset: 0.04 },
+      { opacity: 1, transform: m.brInner[2], offset: 0.38 },
+      { opacity: 1, transform: m.brInner[1], offset: 0.72 },
+      { opacity: 1, transform: m.brInner[0] }
+    ],
+    { delay: 380, duration: 130, easing: EASE_EMP }
+  )
+  host.trackAnim(host.queryPart('cavity'), [{ opacity: 0 }, { opacity: 1 }], {
+    delay: 320,
+    duration: 140,
+    easing: EASE_STD
+  })
+  host.trackAnim(
+    host.queryPart('flap-fr-out'),
+    [
+      { opacity: 1, transform: m.frOuter[3] },
+      { opacity: 1, transform: m.frOuter[2], offset: 0.32 },
+      { opacity: 1, transform: m.frOuter[1], offset: 0.68 },
+      { opacity: 1, transform: m.frOuter[0] }
+    ],
+    { delay: 360, duration: 180, easing: EASE_EMP }
+  )
+  host.trackAnim(
+    host.queryPart('flap-bl-out'),
+    [
+      { opacity: 1, transform: m.blOuter[2] },
+      { opacity: 1, transform: m.blOuter[1], offset: 0.5 },
+      { opacity: 1, transform: m.blOuter[0], offset: 0.95 },
+      { opacity: 0, transform: m.blOuter[0] }
+    ],
+    { delay: 380, duration: 95, easing: EASE_STD }
+  )
+  host.trackAnim(
+    host.queryPart('flap-bl-in'),
+    [
+      { opacity: 0, transform: m.blInner[2] },
+      { opacity: 1, transform: m.blInner[2], offset: 0.05 },
+      { opacity: 1, transform: m.blInner[1], offset: 0.52 },
+      { opacity: 1, transform: m.blInner[0] }
+    ],
+    { delay: 465, duration: 115, easing: EASE_EMP }
+  )
+
+  host.trackAnim(
+    host.queryPart('inner-stack'),
+    [
+      { opacity: 1, transform: 'translate(0px, 0px)' },
+      { opacity: 0.72, transform: 'translate(0px, 4px)', offset: 0.5 },
+      { opacity: 1, transform: 'translate(0px, 0px)' }
+    ],
+    { delay: 560, duration: 1200, iterations: Infinity, easing: EASE_STD }
+  )
+
+  const flyingLayer = host.flyingLayer
+  if (flyingLayer) {
+    flyingLayer.replaceChildren()
+    const flightDur = 920
+    const staggerMs = 175
+    for (let i = 0; i < IMPORT_UNBOX_CUBBIES.length; i += 1) {
+      const cubby = IMPORT_UNBOX_CUBBIES[i]
+      if (!cubby) continue
+      const slip = createImportUnboxFlyingSlip(false, i)
+      flyingLayer.appendChild(slip)
+
+      const startX = 126 + ((i % 3) - 1) * 11
+      const startY = 144 + (i % 2) * 5
+      const liftX = startX + 18 + ((i % 3) - 1) * 8
+      const liftY = 48 + (i % 3) * 8
+      const midX = (liftX + cubby.cx) * 0.52
+      const midY = Math.min(liftY, cubby.cy) - 24 - (i % 2) * 7
+      const startRot = -14 + (i % 5) * 6
+      const midRot = -8 + (i % 4) * 5
+      const endRot = cubby.index % 2 === 0 ? -4 : 4
+      const delay = 520 + i * staggerMs
+
+      host.trackAnim(
+        slip,
+        [
+          {
+            opacity: 0,
+            transform: `translate(${startX}px, ${startY}px) rotate(${startRot}deg) scale(0.84)`
+          },
+          {
+            opacity: 1,
+            transform: `translate(${liftX}px, ${liftY}px) rotate(${startRot * 0.5}deg) scale(1)`,
+            offset: 0.22
+          },
+          {
+            opacity: 1,
+            transform: `translate(${midX}px, ${midY}px) rotate(${midRot}deg) scale(0.96)`,
+            offset: 0.56
+          },
+          {
+            opacity: 0.96,
+            transform: `translate(${cubby.cx - 8}px, ${cubby.cy - 4}px) rotate(${endRot}deg) scale(0.76)`,
+            offset: 0.82
+          },
+          {
+            opacity: 0,
+            transform: `translate(${cubby.cx}px, ${cubby.cy + 2}px) rotate(0deg) scale(0.58)`
+          }
+        ],
+        { delay, duration: flightDur, iterations: Infinity, easing: EASE_EMP }
+      )
+
+      for (let tier = 1; tier <= 3; tier += 1) {
+        const cardEl = host.cubbiesLayer?.querySelector<SVGElement>(
+          `[data-cubby-card="${cubby.index}-${tier}"]`
+        )
+        if (!cardEl) continue
+        host.trackAnim(
+          cardEl,
+          [
+            { opacity: 0, transform: 'translateY(-7px) scaleY(0.82)' },
+            { opacity: 1, transform: 'translateY(0px) scaleY(1)' }
+          ],
+          {
+            delay: delay + Math.round(flightDur * 0.78) + (tier - 1) * 1850,
+            duration: 180,
+            easing: EASE_EMP
+          }
+        )
+      }
+    }
+  }
 }
 
 /** 完整拆箱上架序列（总时长 = sampling.totalMs ≤ 2.5s） */

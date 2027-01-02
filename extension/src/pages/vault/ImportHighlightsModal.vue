@@ -56,6 +56,8 @@ const {
   undoPerformed,
   undoFailed,
   undoErrorKey,
+  undoInFlight,
+  undoProgress,
   canConfirm,
   busyLocked,
   detectedFormatLabel,
@@ -95,14 +97,19 @@ watch(
 
 const modalLoading = computed(() => busyLocked.value)
 
-/** 预览态与完成态共用拆箱舞台，信息区置于仪式下方不挤占动画主体 */
+/** 预览态、导入中与完成/已取消态共用同一拆箱舞台，删除独立导入进度页 */
 const showRitualStage = computed(
   () =>
     (phase.value === 'preview' && preview.value != null) ||
+    phase.value === 'importing' ||
     (phase.value === 'done' && importReport.value != null)
 )
 
-const ritualAct = computed(() => (phase.value === 'done' ? 'result' : 'preview'))
+const ritualAct = computed<'preview' | 'importing' | 'result'>(() => {
+  if (phase.value === 'importing') return 'importing'
+  if (phase.value === 'done') return 'result'
+  return 'preview'
+})
 
 const previewSummary = computed(() => {
   if (phase.value !== 'preview' || !preview.value) {
@@ -219,8 +226,10 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   titleAnimating: t('import_unbox_title_animating'),
   titleAnimatingWithFails: t('import_unbox_title_animating_with_fails'),
   titleSettled: t('import_unbox_title_settled'),
+  titleCancelled: t('import_unbox_title_cancelled'),
   titleUndone: t('import_unbox_title_undone'),
   skip: t('import_unbox_skip'),
+  statusCancelled: t('import_unbox_status_cancelled'),
   statusUndone: t('import_unbox_status_undone'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
   previewNewCount: count => t('import_unbox_preview_new_count', [count]),
@@ -287,59 +296,22 @@ async function handleUnboxUndo(): Promise<void> {
         </div>
       </template>
 
-      <template v-else-if="phase === 'parsing' || phase === 'importing'">
+      <template v-else-if="phase === 'parsing'">
         <div class="import-highlights-center">
-          <template v-if="phase === 'importing' && importProgress.total > 0">
-            <div class="import-highlights-progress">
-              <AppLinearProgress
-                :value="importProgress.done / importProgress.total"
-                :sheen="!importCancelling"
-                :aria-label="t('import_importing_progress_aria')"
-                :aria-value-text="
-                  t('import_importing_progress', [
-                    String(importProgress.done),
-                    String(importProgress.total)
-                  ])
-                "
-              />
-            </div>
-            <p class="import-highlights-status">
-              {{
-                importCancelling
-                  ? t('import_importing_cancelling')
-                  : t('import_importing_progress', [
-                      String(importProgress.done),
-                      String(importProgress.total)
-                    ])
-              }}
-            </p>
-            <AppButton
-              type="button"
-              variant="outlined"
-              :disabled="importCancelling"
-              @click="cancelImport"
-            >
-              {{ t('import_importing_cancel') }}
-            </AppButton>
-          </template>
-          <template v-else>
-            <AppSpinner
-              size="var(--text-title)"
-              :aria-label="
-                phase === 'importing' ? t('import_importing_aria') : t('import_parsing_aria')
-              "
-            />
-            <p v-if="phase === 'parsing'" class="import-highlights-status">
-              {{ t('import_parsing_file', [parsingFileName]) }}
-            </p>
-          </template>
+          <AppSpinner size="var(--text-title)" :aria-label="t('import_parsing_aria')" />
+          <p class="import-highlights-status">
+            {{ t('import_parsing_file', [parsingFileName]) }}
+          </p>
         </div>
       </template>
 
       <template v-else-if="showRitualStage">
         <!-- 元信息条恒高：来源文件与识别格式 / 撤销结果切换零位移 -->
         <div class="import-highlights-meta" aria-live="polite">
-          <div v-if="ritualAct === 'preview'" class="import-highlights-preview-meta">
+          <div
+            v-if="ritualAct === 'preview' || ritualAct === 'importing'"
+            class="import-highlights-preview-meta"
+          >
             <span
               v-if="importFileLabel"
               class="import-highlights-source-file"
@@ -380,8 +352,26 @@ async function handleUnboxUndo(): Promise<void> {
           </p>
           <span v-else class="import-highlights-meta__spacer" aria-hidden="true">&nbsp;</span>
         </div>
+        <div
+          v-if="undoInFlight && undoProgress.total > 0"
+          class="import-highlights-undo-progress"
+          data-testid="import-undo-progress"
+        >
+          <AppLinearProgress
+            :value="undoProgress.done / undoProgress.total"
+            :info-label="
+              t('import_undo_progress', [String(undoProgress.done), String(undoProgress.total)])
+            "
+            :aria-label="t('import_undo_progress_aria')"
+            :aria-value-text="
+              t('import_undo_progress', [String(undoProgress.done), String(undoProgress.total)])
+            "
+            :sheen="true"
+          />
+        </div>
         <ImportUnboxRitual
           :act="ritualAct"
+          :cancelled="Boolean(importReport?.cancelled)"
           :imported-count="ritualImportedCount"
           :failed-count="ritualFailedCount"
           :failures="ritualFailures"
@@ -393,7 +383,50 @@ async function handleUnboxUndo(): Promise<void> {
           :undo-failed="undoFailed"
           :show-undo="true"
           @undo="() => void handleUnboxUndo()"
-        />
+        >
+          <template #importing-overlay>
+            <div class="import-highlights-progress" data-testid="import-importing-progress">
+              <AppLinearProgress
+                :value="importProgress.total > 0 ? importProgress.done / importProgress.total : 0"
+                :sheen="!importCancelling"
+                :aria-label="t('import_importing_progress_aria')"
+                :aria-value-text="
+                  importProgress.total > 0
+                    ? t('import_importing_progress', [
+                        String(importProgress.done),
+                        String(importProgress.total)
+                      ])
+                    : t('import_importing_aria')
+                "
+              />
+            </div>
+            <p class="import-highlights-importing-status" data-testid="import-importing-status">
+              {{
+                importCancelling
+                  ? t('import_importing_cancelling')
+                  : importProgress.total > 0
+                    ? t('import_importing_progress', [
+                        String(importProgress.done),
+                        String(importProgress.total)
+                      ])
+                    : t('import_importing_aria')
+              }}
+            </p>
+          </template>
+          <template #importing-footer>
+            <span class="import-highlights-importing-footer-spacer" aria-hidden="true" />
+            <AppButton
+              type="button"
+              variant="outlined"
+              class="import-highlights-importing-cancel"
+              data-testid="import-importing-cancel"
+              :disabled="importCancelling"
+              @click="cancelImport"
+            >
+              {{ t('import_importing_cancel') }}
+            </AppButton>
+          </template>
+        </ImportUnboxRitual>
 
         <!-- 预览判断信息区：置于拆箱仪式下方，舞台内滚动不挤占动画主体 -->
         <section
@@ -708,12 +741,32 @@ async function handleUnboxUndo(): Promise<void> {
 
 .import-highlights-progress {
   width: 100%;
-  max-width: 22rem;
+}
+
+.import-highlights-importing-status {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+  text-align: center;
+}
+
+.import-highlights-importing-footer-spacer {
+  flex: 1 1 auto;
+}
+
+.import-highlights-importing-cancel {
+  flex: none;
 }
 
 .import-highlights-warn {
   margin: 0;
   color: var(--danger);
+}
+
+.import-highlights-undo-progress {
+  flex: none;
+  width: 100%;
 }
 
 .import-highlights-undo-result {

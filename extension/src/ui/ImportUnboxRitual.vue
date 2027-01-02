@@ -23,10 +23,12 @@ import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import {
+  applyImportUnboxImportingStatic,
   applyImportUnboxPreviewSealed,
   applyImportUnboxSettledVisual,
   applyImportUnboxUndoneBox,
   buildImportUnboxBookshelfCubbies,
+  playImportUnboxImportingLoop,
   playImportUnboxSequence,
   playImportUnboxUndoRetract,
   setImportUnboxFailedStack,
@@ -42,13 +44,15 @@ defineOptions({ name: 'ImportUnboxRitual' })
 
 const props = withDefaults(
   defineProps<{
-    /** 预览封箱 / 结果拆箱（同容器零跳变） */
+    /** 预览封箱 / 导入中循环上架 / 结果拆箱（同容器零跳变） */
     act?: ImportUnboxRitualAct
     /** 结果态：已上架条数 */
     importedCount: number
     failedCount: number
     failures: readonly ImportFailureEntry[]
     labels: ImportUnboxRitualLabels
+    /** 结果态是否为中途取消导入 */
+    cancelled?: boolean
     /** 宿主撤销落库成功后 true（动画可已在途或已封箱） */
     undone?: boolean
     /** 宿主撤销失败：停倒放、回完成态，不假装退回 */
@@ -64,6 +68,7 @@ const props = withDefaults(
   }>(),
   {
     act: 'result',
+    cancelled: false,
     undone: false,
     undoFailed: false,
     showUndo: true,
@@ -79,7 +84,7 @@ const emit = defineEmits<{
   toggleFailures: [open: boolean]
 }>()
 
-type ImportUnboxRitualAct = 'preview' | 'result'
+type ImportUnboxRitualAct = 'preview' | 'importing' | 'result'
 
 const svgRef = ref<SVGSVGElement | null>(null)
 const cubbiesLayerRef = ref<SVGGElement | null>(null)
@@ -92,6 +97,7 @@ const cubbiesReady = ref(false)
 let activeTimers: ReturnType<typeof setTimeout>[] = []
 let activeAnimations: Animation[] = []
 let runToken = 0
+let lastPlayedAct: ImportUnboxRitualAct | null = null
 
 function resolveExtensionAssetUrl(assetPath: string, fallbackUrl: string): string {
   const runtime = (globalThis as { chrome?: { runtime?: { getURL?: (path: string) => string } } })
@@ -126,6 +132,7 @@ const boxMark = computed<ParcelBoxMark>(() => ({
 
 const boxState = computed<ParcelBoxState>(() => {
   switch (visualState.value) {
+    case 'importing':
     case 'animating':
       return 'opening'
     case 'settled':
@@ -168,6 +175,7 @@ watch(
 )
 
 const isPreview = computed(() => props.act === 'preview')
+const isImporting = computed(() => props.act === 'importing')
 const resultCount = computed(() => (isPreview.value ? props.newCount : props.importedCount))
 /** 底栏失败分：重复 + 无法识别；舞台失败摞仍看 failedCount / unrecognized */
 const footerDuplicateCount = computed(() => props.existingCount)
@@ -209,20 +217,30 @@ const failFooterLabel = computed(() =>
 
 const isUndoing = computed(() => visualState.value === 'undoing')
 const isUndone = computed(() => visualState.value === 'undone')
+const isCancelled = computed(
+  () => props.act === 'result' && props.cancelled && !isUndone.value && !isUndoing.value
+)
 const showFailFooter = computed(
-  () => footerFailTotal.value > 0 && !isUndone.value && !isUndoing.value && !!failFooterLabel.value
+  () =>
+    footerFailTotal.value > 0 &&
+    !isImporting.value &&
+    !isUndone.value &&
+    !isUndoing.value &&
+    !!failFooterLabel.value
 )
 const isAnimating = computed(() => visualState.value === 'animating')
-/** 标题前状态点：成功绿 / 有失败红 / 进行中·撤销中性；仅 settled 跟结果 */
+/** 标题前状态点：成功绿 / 有失败红 / 进行中·已取消·撤销中性；仅非取消 settled 跟结果 */
 const titleDotTone = computed<'ok' | 'fail' | 'neutral'>(() => {
-  if (visualState.value !== 'settled') return 'neutral'
+  if (visualState.value !== 'settled' || isCancelled.value) return 'neutral'
   return footerFailTotal.value > 0 ? 'fail' : 'ok'
 })
-/** 上架或倒放进行中均可跳过 */
+/** 上架或倒放进行中均可跳过（导入落库进行中不可跳过，走取消导入） */
 const showSkip = computed(() => isAnimating.value || isUndoing.value)
 const activeTitle = computed(() => {
   if (isPreview.value) return props.labels.titlePreview
+  if (isImporting.value) return props.labels.titleAnimating
   if (isUndone.value || isUndoing.value) return props.labels.titleUndone
+  if (isCancelled.value) return props.labels.titleCancelled ?? props.labels.titleSettled
   if (isAnimating.value) {
     return props.failedCount > 0
       ? props.labels.titleAnimatingWithFails
@@ -312,7 +330,11 @@ function buildHost(): ImportUnboxPlayHost {
 /** 失败摞显隐 + 明细抽屉门禁（货架顶无数字；计数只在底栏） */
 function syncChrome(): void {
   const zone = failedZoneRef.value
-  const failStackCount = isPreview.value ? props.unrecognizedCount : props.failedCount
+  const failStackCount = isImporting.value
+    ? 0
+    : isPreview.value
+      ? props.unrecognizedCount
+      : props.failedCount
   if (zone) {
     zone.style.display = failStackCount > 0 ? '' : 'none'
   }
@@ -346,6 +368,8 @@ function applyPreviewStage(): void {
 }
 
 function startPlay(): void {
+  const prevAct = lastPlayedAct
+  lastPlayedAct = props.act
   clearRuntime()
   runToken += 1
   const tok = runToken
@@ -354,6 +378,17 @@ function startPlay(): void {
 
   if (isPreview.value) {
     applyPreviewStage()
+    return
+  }
+
+  if (isImporting.value) {
+    visualState.value = 'importing'
+    syncChrome()
+    if (!interfaceAnimationEnabled()) {
+      applyImportUnboxImportingStatic(buildHost())
+      return
+    }
+    playImportUnboxImportingLoop(buildHost())
     return
   }
 
@@ -366,8 +401,15 @@ function startPlay(): void {
     return
   }
 
-  if (!interfaceAnimationEnabled()) {
+  if (!interfaceAnimationEnabled() || props.cancelled || prevAct === 'importing') {
     applySettled()
+    if (interfaceAnimationEnabled() && !props.cancelled && prevAct === 'importing') {
+      trackAnim(
+        queryPart('shelf-settled-glow'),
+        [{ opacity: 0 }, { opacity: 0.45, offset: 0.45 }, { opacity: 0 }],
+        { delay: 0, duration: 340, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+      )
+    }
     return
   }
 
@@ -474,6 +516,7 @@ watch(
   () =>
     [
       props.act,
+      props.cancelled,
       props.importedCount,
       props.failedCount,
       props.failures,
@@ -500,7 +543,7 @@ onBeforeUnmount(() => {
 <template>
   <aside
     class="import-unbox-ritual"
-    :class="{ 'import-unbox-ritual--animating': showSkip }"
+    :class="{ 'import-unbox-ritual--animating': showSkip || isImporting }"
     role="region"
     :aria-label="labels.regionAria"
     data-testid="import-unbox-ritual"
@@ -530,6 +573,13 @@ onBeforeUnmount(() => {
           class="import-unbox-ritual__status-pill import-unbox-ritual__status-pill--muted"
         >
           {{ labels.statusUndone }}
+        </span>
+        <span
+          v-else-if="isCancelled && labels.statusCancelled"
+          class="import-unbox-ritual__status-pill import-unbox-ritual__status-pill--muted"
+          data-testid="import-unbox-ritual-cancelled-pill"
+        >
+          {{ labels.statusCancelled }}
         </span>
       </span>
     </header>
@@ -933,73 +983,86 @@ onBeforeUnmount(() => {
         <g id="flying-slips-layer" ref="flyingLayerRef" clip-path="url(#iur-emerge-clip)"></g>
         <!-- 结果文案统一底栏；箱下状态标签已移除 -->
       </svg>
+
+      <div
+        v-if="isImporting && $slots['importing-overlay']"
+        class="import-unbox-ritual__importing-overlay"
+        data-testid="import-unbox-importing-overlay"
+      >
+        <slot name="importing-overlay" />
+      </div>
     </div>
 
     <footer class="import-unbox-ritual__footer">
-      <div class="import-unbox-ritual__counts">
-        <!-- 成功绿 · 失败红；失败为 0 只显成功行 -->
-        <span
-          v-if="showUndoneFooter"
-          class="import-unbox-ritual__status import-unbox-ritual__status--undone"
-          data-testid="import-unbox-ritual-count"
-        >
-          {{ successCountLabel }}
-        </span>
-        <template v-else-if="showSuccessFooter">
+      <template v-if="isImporting">
+        <slot name="importing-footer" />
+      </template>
+      <template v-else>
+        <div class="import-unbox-ritual__counts">
+          <!-- 成功绿 · 失败红；失败为 0 只显成功行 -->
           <span
-            class="import-unbox-ritual__status import-unbox-ritual__status--ok"
+            v-if="showUndoneFooter"
+            class="import-unbox-ritual__status import-unbox-ritual__status--undone"
             data-testid="import-unbox-ritual-count"
           >
             {{ successCountLabel }}
           </span>
-          <span v-if="showFailFooter" class="import-unbox-ritual__status-sep" aria-hidden="true">
-            ·
-          </span>
-          <button
-            v-if="showFailFooter && canOpenFailDrawer"
-            type="button"
-            class="import-unbox-ritual__fail-summary"
-            data-testid="import-unbox-ritual-fail"
-            :aria-expanded="failDrawerOpen"
-            :aria-label="labels.failTagAria"
-            aria-controls="import-unbox-fail-drawer"
-            @click="toggleFailDrawer"
-          >
-            {{ failFooterLabel }}
-          </button>
+          <template v-else-if="showSuccessFooter">
+            <span
+              class="import-unbox-ritual__status import-unbox-ritual__status--ok"
+              data-testid="import-unbox-ritual-count"
+            >
+              {{ successCountLabel }}
+            </span>
+            <span v-if="showFailFooter" class="import-unbox-ritual__status-sep" aria-hidden="true">
+              ·
+            </span>
+            <button
+              v-if="showFailFooter && canOpenFailDrawer"
+              type="button"
+              class="import-unbox-ritual__fail-summary"
+              data-testid="import-unbox-ritual-fail"
+              :aria-expanded="failDrawerOpen"
+              :aria-label="labels.failTagAria"
+              aria-controls="import-unbox-fail-drawer"
+              @click="toggleFailDrawer"
+            >
+              {{ failFooterLabel }}
+            </button>
+            <span
+              v-else-if="showFailFooter"
+              class="import-unbox-ritual__fail-summary"
+              data-testid="import-unbox-ritual-fail"
+            >
+              {{ failFooterLabel }}
+            </span>
+          </template>
+
           <span
-            v-else-if="showFailFooter"
-            class="import-unbox-ritual__fail-summary"
-            data-testid="import-unbox-ritual-fail"
+            v-if="showNotesCount && !isPreview"
+            class="import-unbox-ritual__status import-unbox-ritual__status--muted"
+            data-testid="import-unbox-ritual-notes"
           >
-            {{ failFooterLabel }}
+            {{ notesBtnLabel }}
           </span>
-        </template>
+        </div>
 
-        <span
-          v-if="showNotesCount && !isPreview"
-          class="import-unbox-ritual__status import-unbox-ritual__status--muted"
-          data-testid="import-unbox-ritual-notes"
-        >
-          {{ notesBtnLabel }}
-        </span>
-      </div>
-
-      <div class="import-unbox-ritual__actions">
-        <AppButton
-          v-if="showUndo && !isPreview && !isUndone && !isUndoing"
-          type="button"
-          variant="outlined"
-          class="import-unbox-ritual__undo-action"
-          data-testid="import-unbox-ritual-undo"
-          :title="labels.undo"
-          :aria-label="labels.undo"
-          @click="handleUndoClick"
-        >
-          <AppIcon name="undo" size="16px" />
-          <span>{{ labels.undo }}</span>
-        </AppButton>
-      </div>
+        <div class="import-unbox-ritual__actions">
+          <AppButton
+            v-if="showUndo && !isPreview && !isImporting && !isUndone && !isUndoing"
+            type="button"
+            variant="outlined"
+            class="import-unbox-ritual__undo-action"
+            data-testid="import-unbox-ritual-undo"
+            :title="labels.undo"
+            :aria-label="labels.undo"
+            @click="handleUndoClick"
+          >
+            <AppIcon name="undo" size="16px" />
+            <span>{{ labels.undo }}</span>
+          </AppButton>
+        </div>
+      </template>
     </footer>
 
     <div
@@ -1189,6 +1252,20 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* 导入中真实进度条 + done/total 叠在动画舞台底部留白带，不遮挡箱体与书架 */
+.import-unbox-ritual__importing-overlay {
+  position: absolute;
+  inset-inline: var(--space-sm);
+  bottom: var(--space-xs);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid color-mix(in srgb, var(--epr-border) 82%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--epr-bg) 92%, transparent);
 }
 
 /* SVG 合成层提示：所有动画严格只改 transform / opacity */

@@ -95,14 +95,36 @@ describe('ImportUnboxRitual 契约', () => {
     expect(bodyIdx).toBeGreaterThan(feetIdx)
   })
 
-  it('预览确认落库：ingest 先入 preview 暂存，confirmImport 经用户确认后 commit', () => {
+  it('预览确认落库与同弹窗导入循环：删除独立导入页；箱盖开+无限飞书+叠层进度+取消；RM 静态书架；零 JS 量测', () => {
     expect(flow).toContain("phase.value = 'preview'")
     expect(flow).toContain('async function confirmImport()')
     expect(flow).toContain('await runCommit()')
-    expect(modal).toContain("phase === 'parsing' || phase === 'importing'")
+    expect(modal).not.toContain("phase === 'parsing' || phase === 'importing'")
+    expect(modal).toContain("phase === 'parsing'")
+    expect(modal).toContain("phase.value === 'importing'")
+    expect(modal).toContain("if (phase.value === 'importing') return 'importing'")
+    expect(modal).toContain('#importing-overlay')
+    expect(modal).toContain('#importing-footer')
+    expect(modal).toContain('data-testid="import-importing-cancel"')
+    expect(modal).toContain(':cancelled="Boolean(importReport?.cancelled)"')
     expect(modal).toContain('handleConfirmImport')
     expect(modal).toContain("phase.value === 'done'")
     expect(modal).toContain("emit('imported')")
+    expect(vue).toContain("type ImportUnboxRitualAct = 'preview' | 'importing' | 'result'")
+    expect(vue).toContain('playImportUnboxImportingLoop')
+    expect(vue).toContain('applyImportUnboxImportingStatic')
+    expect(vue).toContain('import-unbox-importing-overlay')
+    expect(vue).toContain('import-unbox-ritual-cancelled-pill')
+    expect(play).toContain('export function playImportUnboxImportingLoop')
+    expect(play).toContain('export function applyImportUnboxImportingStatic')
+    expect(play).toContain('iterations: Infinity')
+    // 严禁 JS 布局量测定位
+    expect(play).not.toMatch(
+      /getBoundingClientRect|offsetWidth|offsetHeight|clientWidth|clientHeight/
+    )
+    expect(vue).not.toMatch(
+      /getBoundingClientRect|offsetWidth|offsetHeight|clientWidth|clientHeight/
+    )
   })
 
   it('结果先行：计数 / 失败 / 撤销 t=0 可点不置灰；Settings 可关撤销', () => {

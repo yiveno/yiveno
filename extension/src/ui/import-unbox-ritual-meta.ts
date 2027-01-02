@@ -14,8 +14,12 @@ export type ImportUnboxRitualLabels = {
   titleAnimating: string
   titleAnimatingWithFails: string
   titleSettled: string
+  /** 已取消导入态标题（可选，缺省回退 titleSettled） */
+  titleCancelled?: string
   titleUndone: string
   skip: string
+  /** 已取消态右上徽标（可选） */
+  statusCancelled?: string
   statusUndone: string
   /** 底栏成功：成功上架 N 条（全态同口径；撤销另用 undoneCount） */
   shelvedCount: (count: string) => string
