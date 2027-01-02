@@ -212,12 +212,16 @@ function dropMediaExcerptsSharingQualifiedBookmarkCanonicalUrl(
 }
 
 /**
- * 类型代选占首：头名若是摘录（含 auto_extract）且池内有合格非摘录 → 换非摘录最优为头。
- * 证据优先（1-102-3）：候选 deliveryOrderTier 高于头名（更差证据层）时跳过，
- * 缺失 tier 按同层处理（维持无 tier 旧行为）；无合格候选则头名不动。
- * 摘录仅可补位；**不**整池重排（半读主题摘录金标不被无关书签整池压掉，只守占首）。
+ * 类型代选占首（1-102-3 追加轮二）：头名若是摘录（含 auto_extract），仅当池内非摘录候选满足：
+ * - 证据层严格优于头名（candidateTier < headTier）→ 换头（如 tier1 carrier-only 摘录让位 tier0 证据书签）；
+ * - 同 tier 或任一方缺 tier → 仅媒体锚（isMediaTypeAnchor：video/song）维持现行换头，
+ *   非媒体锚（如 article，划重点本身为核心资产）不换头，头名摘录不动。
+ * 无合格候选则头名不动；**不**整池重排。
  */
-export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[]): RecallMatch[] {
+export function preferNonExcerptTypeSelectionHead(
+  matches: readonly RecallMatch[],
+  typeAnchor?: RecallObjectType
+): RecallMatch[] {
   if (matches.length === 0) {
     return []
   }
@@ -225,19 +229,21 @@ export function preferNonExcerptTypeSelectionHead(matches: readonly RecallMatch[
   if (!isTypeSelectionExcerpt(head.item)) {
     return [...matches]
   }
+  const mediaAnchor = isMediaTypeAnchor(typeAnchor)
   const headTier = head.deliveryOrderTier
   const altIndex = matches.findIndex((match, index) => {
     if (index === 0 || isTypeSelectionExcerpt(match.item)) {
       return false
     }
-    if (
-      headTier !== undefined &&
-      match.deliveryOrderTier !== undefined &&
-      match.deliveryOrderTier > headTier
-    ) {
-      return false
+    const candidateTier = match.deliveryOrderTier
+    if (headTier !== undefined && candidateTier !== undefined) {
+      if (candidateTier < headTier) {
+        return true
+      }
+      return candidateTier === headTier && mediaAnchor
     }
-    return true
+    // 缺失 tier / 无 tier 旧形态：媒体锚维持换头，非媒体锚不换头
+    return mediaAnchor
   })
   if (altIndex <= 0) {
     return [...matches]
@@ -342,13 +348,13 @@ function orderPureConstraintMediaTypeSelection(
   matchesObjectTypeForHardGate: (item: MemoryItem, objectType: RecallObjectType) => boolean
 ): RecallMatch[] {
   if (matches.length === 0 || !isMediaTypeAnchor(typeAnchor)) {
-    return preferNonExcerptTypeSelectionHead(matches)
+    return preferNonExcerptTypeSelectionHead(matches, typeAnchor)
   }
   const hasQualifiedBookmark = matches.some(
     match => match.item.type === 'bookmark' && matchesObjectTypeForHardGate(match.item, typeAnchor)
   )
   if (!hasQualifiedBookmark) {
-    return preferNonExcerptTypeSelectionHead(matches)
+    return preferNonExcerptTypeSelectionHead(matches, typeAnchor)
   }
   const leading: RecallMatch[] = []
   const empiricalExcerpts: RecallMatch[] = []
@@ -976,7 +982,7 @@ export function buildRecallResult(
             typeAnchor,
             matchesObjectTypeForHardGate
           )
-        : preferNonExcerptTypeSelectionHead(mediaDeduped)
+        : preferNonExcerptTypeSelectionHead(mediaDeduped, typeAnchor)
   }
 
   if (groups.length === 0) {
@@ -1027,7 +1033,8 @@ export function buildRecallResult(
             qualifiedPure,
             typeAnchor,
             matchesObjectTypeForHardGate
-          )
+          ),
+          typeAnchor
         )
       }
       if (pureSemanticGroups.length > 0) {

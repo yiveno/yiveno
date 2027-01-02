@@ -48,7 +48,7 @@ function withTypeSelectionHeadGuard(prior: RecallResult, ordered: RecallMatch[])
   if (!typeAnchor || !shouldApplyTypeHardGate(typeAnchor, prior.clue, prior.parsed)) {
     return ordered
   }
-  return preferNonExcerptTypeSelectionHead(ordered)
+  return preferNonExcerptTypeSelectionHead(ordered, typeAnchor)
 }
 
 const JUDGMENT_RANK: Record<'strong' | 'weak' | 'unrelated', number> = {

@@ -131,7 +131,7 @@ export function applySaneFusionToResult(input: {
   const typeAnchor = input.a0Result.parsed?.typeAnchor
   const orderedMatches =
     typeAnchor && shouldApplyTypeHardGate(typeAnchor, input.a0Result.clue, input.a0Result.parsed)
-      ? preferNonExcerptTypeSelectionHead(orderedRaw)
+      ? preferNonExcerptTypeSelectionHead(orderedRaw, typeAnchor)
       : orderedRaw
 
   if (orderedMatches.length === 0) {

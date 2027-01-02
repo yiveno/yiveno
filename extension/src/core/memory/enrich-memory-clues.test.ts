@@ -211,14 +211,28 @@ describe('enrichMemoryClues', () => {
     expect(result.keywords).toEqual([])
   })
 
-  it('title contains tutorial → article 类型词面打标；不灌 guide 同义 keyword', () => {
-    const result = enrichMemoryClues({
+  it('标题仅含 tutorial/documentation/docs/readme → clueOnly 不钉 article（1-102-3）', () => {
+    const tutorialResult = enrichMemoryClues({
       title: 'Vue 3 Composition API tutorial',
       text: 'A step-by-step guide for beginners.'
     })
-    expect(result.tags).toContain('article')
-    expect(result.keywords).toEqual(['article'])
-    expect(result.keywords).not.toContain('guide')
+    expect(tutorialResult.tags).not.toContain('article')
+    expect(tutorialResult.keywords).not.toContain('guide')
+
+    const docsResult = enrichMemoryClues({
+      title: 'Ant Design Component Documentation',
+      text: 'Official docs and readme for UI components.'
+    })
+    expect(docsResult.tags).not.toContain('article')
+
+    // 非 clueOnly 表面（blog）仍打 article，且不灌 guide 同义 keyword
+    const blogResult = enrichMemoryClues({
+      title: 'Engineering blog on Vue 3 Composition API',
+      text: 'A step-by-step guide for beginners.'
+    })
+    expect(blogResult.tags).toContain('article')
+    expect(blogResult.keywords).toEqual(['article'])
+    expect(blogResult.keywords).not.toContain('guide')
   })
 
   it('text contains authentication → 不灌 auth 同义 keyword', () => {

@@ -239,7 +239,36 @@ describe('1-102-3 · preferNonExcerptTypeSelectionHead 首位证据优先', () =
     expect(result.alsoPossible.map(m => m.item.id)).toEqual([carrierBookmark.id])
   })
 
-  it('头名 tier0 摘录 + tier1 书签 + tier0 书签 → 跳过 tier1 书签，选 tier0 书签换头', () => {
+  it('真机形态：tier0 博客划重点（刚刚）+ tier0 书签（3天前）全链「我存的文章」→ 划重点占首、书签第二', () => {
+    const blogHighlight = excerpt({
+      id: '20000000-0000-4000-8000-000000000005',
+      title: 'One Useful Thing — Blog Post on AI',
+      text: 'Working with jagged frontier models requires calibrating delegation.',
+      url: fixtureUrl('example.org', 'blog/jagged-frontier'),
+      tags: ['article'],
+      savedAt: '2026-12-31T11:55:00.000Z'
+    })
+    const olderArticleBookmark = bookmark({
+      id: '20000000-0000-4000-8000-000000000006',
+      title: 'Component Design Essay',
+      url: fixtureUrl('example.com', 'components/overview'),
+      tags: ['article'],
+      savedAt: '2026-12-28T10:00:00.000Z'
+    })
+
+    const parsed = parseRecallClue('我存的文章', { nowMs: NOW_MS })
+    const result = recallByKeywordWithParsedClue(
+      [olderArticleBookmark, blogHighlight],
+      '我存的文章',
+      { nowMs: NOW_MS, parsed }
+    )
+    const pool = rankedPool(result)
+    expect(pool.map(m => m.item.id)).toEqual([blogHighlight.id, olderArticleBookmark.id])
+    expect(pool[0]?.deliveryOrderTier).toBe(0)
+    expect(pool[1]?.deliveryOrderTier).toBe(0)
+  })
+
+  it('同 tier 非媒体锚（article）：头名 tier0 摘录 + tier1 书签 + tier0 书签 → 不换头（真机证据：文章划重点为核心资产，同层不让位书签）；媒体锚同 tier 仍换头', () => {
     const tier0Excerpt = excerpt({
       id: '20000000-0000-4000-8000-000000000010',
       title: 'AI 倾诉感观察',
@@ -274,11 +303,16 @@ describe('1-102-3 · preferNonExcerptTypeSelectionHead 首位证据优先', () =
       byId.get(tier1Bookmark.id)!,
       byId.get(tier0Bookmark.id)!
     ]
-    const guarded = preferNonExcerptTypeSelectionHead(ordered)
-    expect(guarded[0]?.item.id).toBe(tier0Bookmark.id)
+    // 非媒体锚（article）：同 tier 划重点不让位书签
+    const guardedNonMedia = preferNonExcerptTypeSelectionHead(ordered, 'article')
+    expect(guardedNonMedia[0]?.item.id).toBe(tier0Excerpt.id)
+
+    // 媒体锚（video）：同 tier 摘录仍跳过 tier1、换 tier0 书签占首
+    const guardedMedia = preferNonExcerptTypeSelectionHead(ordered, 'video')
+    expect(guardedMedia[0]?.item.id).toBe(tier0Bookmark.id)
   })
 
-  it('头名 carrier-only 摘录（tier1）+ 证据书签（tier0）→ 正常换头', () => {
+  it('头名 carrier-only 摘录（tier1）+ 证据书签（tier0）→ 非媒体与媒体锚均正常换头（候选 tier 严格更优）', () => {
     const carrierExcerpt = excerpt({
       id: '20000000-0000-4000-8000-000000000020',
       title: 'Weekly standup summary',
@@ -304,11 +338,11 @@ describe('1-102-3 · preferNonExcerptTypeSelectionHead 首位证据优先', () =
     const evidenceMatch = byId.get(evidenceBookmark.id)!
     expect(carrierMatch.deliveryOrderTier).toBe(1)
     expect(evidenceMatch.deliveryOrderTier).toBe(0)
-    const swapped = preferNonExcerptTypeSelectionHead([carrierMatch, evidenceMatch])
+    const swapped = preferNonExcerptTypeSelectionHead([carrierMatch, evidenceMatch], 'article')
     expect(swapped[0]?.item.id).toBe(evidenceBookmark.id)
   })
 
-  it('无 deliveryOrderTier 旧形态 → 行为与现行一致（摘录头名换为首个非摘录）', () => {
+  it('无 deliveryOrderTier 旧形态 → 非媒体锚不换头，媒体锚（video/song）维持换头', () => {
     const ex = excerpt({
       id: '20000000-0000-4000-8000-000000000030',
       title: 'Untitled excerpt',
@@ -325,8 +359,62 @@ describe('1-102-3 · preferNonExcerptTypeSelectionHead 首位证据优先', () =
     const parsed = parseRecallClue('刚存的', { nowMs: NOW_MS })
     const matches = recallMatchesByConstraintNeighborhood([ex, bm], parsed, NOW_MS)
     expect(matches.every(m => m.deliveryOrderTier === undefined)).toBe(true)
-    const guarded = preferNonExcerptTypeSelectionHead(matches)
-    expect(guarded[0]?.item.id).toBe(bm.id)
+
+    // 非媒体锚（article / 未传）：无 tier 头名摘录不动
+    expect(preferNonExcerptTypeSelectionHead(matches, 'article')[0]?.item.id).toBe(ex.id)
+    expect(preferNonExcerptTypeSelectionHead(matches)[0]?.item.id).toBe(ex.id)
+
+    // 媒体锚（video / song）：无 tier 维持现行换头
+    expect(preferNonExcerptTypeSelectionHead(matches, 'video')[0]?.item.id).toBe(bm.id)
+    expect(preferNonExcerptTypeSelectionHead(matches, 'song')[0]?.item.id).toBe(bm.id)
+  })
+})
+
+describe('1-102-3 · 文档词面 clueOnly（documentation/docs/tutorial/readme 仅线索侧）', () => {
+  it('书签 summary 含 documentation 且无 article tag → 软证据 false、硬门 true（carrier-only）；线索「我存的docs」仍解析 article；邻域排真文章后且不挂 Fits', () => {
+    const docBookmark = bookmark({
+      id: '25000000-0000-4000-8000-000000000001',
+      title: 'Ant Design Components Overview',
+      url: fixtureUrl('ant.design', 'components/overview'),
+      tags: ['page'],
+      summary: 'Component library documentation and API overview.',
+      savedAt: '2026-12-30T10:00:00.000Z'
+    })
+    const articleExcerpt = excerpt({
+      id: '25000000-0000-4000-8000-000000000002',
+      title: 'One Useful Thing — Blog Essay',
+      text: 'How AI reshapes everyday knowledge work.',
+      url: fixtureUrl('example.org', 'blog/ai-work'),
+      tags: ['article'],
+      savedAt: '2026-12-25T10:00:00.000Z'
+    })
+
+    expect(memoryItemMatchesObjectType(docBookmark, 'article')).toBe(false)
+    expect(memoryItemMatchesObjectTypeForHardGate(docBookmark, 'article')).toBe(true)
+
+    const docsClueParsed = parseRecallClue('我存的docs', { nowMs: NOW_MS })
+    expect(docsClueParsed.objectTypes).toContain('article')
+
+    const parsed = parseRecallClue('我存的文章', { nowMs: NOW_MS })
+    const neighborhood = recallMatchesByConstraintNeighborhood(
+      [docBookmark, articleExcerpt],
+      parsed,
+      NOW_MS
+    )
+    expect(neighborhood.map(m => m.item.id)).toEqual([articleExcerpt.id, docBookmark.id])
+    expect(neighborhood[0]?.deliveryOrderTier).toBe(0)
+    expect(neighborhood[1]?.deliveryOrderTier).toBe(1)
+    expect(neighborhood[1]?.matchedFields).not.toContain('constraint_neighborhood')
+
+    // 库内只有文档书签时，「我存的文章」仍正常出卡不假空
+    const docOnlyResult = recallByKeywordWithParsedClue([docBookmark], '我存的文章', {
+      nowMs: NOW_MS,
+      parsed
+    })
+    expect(docOnlyResult.outcome).not.toBe('no_match')
+    const docOnlyPool = rankedPool(docOnlyResult)
+    expect(docOnlyPool.map(m => m.item.id)).toEqual([docBookmark.id])
+    expect(docOnlyPool[0]?.matchedFields).not.toContain('constraint_neighborhood')
   })
 })
 

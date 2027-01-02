@@ -158,13 +158,15 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'blog post', value: 'article' },
   { surface: 'write-up', value: 'article' },
   { surface: 'writeup', value: 'article' },
-  { surface: 'documentation', value: 'article' },
+  // documentation/docs/tutorial/readme：产品格式口语仅线索侧（1-102-3 追加轮二）；
+  // 条目侧不作 article 软证据/规则打标，文档站书签走 carrier-only 兜底进池排真文章后
+  { surface: 'documentation', value: 'article', clueOnly: true },
   { surface: 'articles', value: 'article' },
   { surface: 'article', value: 'article' },
-  { surface: 'tutorial', value: 'article' },
-  { surface: 'readme', value: 'article' },
+  { surface: 'tutorial', value: 'article', clueOnly: true },
+  { surface: 'readme', value: 'article', clueOnly: true },
   { surface: 'blog', value: 'article' },
-  { surface: 'docs', value: 'article' },
+  { surface: 'docs', value: 'article', clueOnly: true },
   { surface: 'post', value: 'article' },
   { surface: 'essay', value: 'article' },
 
