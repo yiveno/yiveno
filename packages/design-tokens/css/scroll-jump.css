@@ -57,12 +57,20 @@
   transform: translateY(0);
 }
 
+.scroll-jump--visible .scroll-jump__capsule {
+  pointer-events: auto;
+}
+
 /* 扩展：可滚即显（须为 .scroll-jump-scroller 子孙） */
 @container scroll-jump scroll-state(scrollable: y) {
   .app-scroll-jump.scroll-jump {
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0);
+  }
+
+  .app-scroll-jump.scroll-jump .scroll-jump__capsule {
+    pointer-events: auto;
   }
 }
 
@@ -118,7 +126,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--surface-raised);
-  pointer-events: auto;
+
+  /* 默认禁命中：防止隐身宿主被子孙 pointer-events:auto 穿透成透明挡板偷吃下层点击 */
+  pointer-events: none;
   overflow: hidden;
   box-shadow: var(--shadow-popover-sm);
 }

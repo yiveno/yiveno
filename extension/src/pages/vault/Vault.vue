@@ -2803,7 +2803,7 @@ onUnmounted(() => {
             @expand-toggle-state-change="handleTreeExpandToggleStateChange"
           />
           <!-- 内滚态 panel 不可滚 → 组件不挂；列表/树自带胶囊 -->
-          <AppScrollJump :target="vaultPanelBodyRef" />
+          <AppScrollJump v-if="!vaultPanelUsesInnerScroll" :target="vaultPanelBodyRef" />
         </div>
       </section>
     </div>

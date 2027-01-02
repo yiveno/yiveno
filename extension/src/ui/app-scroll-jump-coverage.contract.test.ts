@@ -52,11 +52,24 @@ describe('AppScrollJump 全覆盖契约', () => {
     expect(readSrc(rel)).not.toMatch(/AppScrollJump/)
   })
 
-  it('Vault 非内滚兜底与列表/树并存：内滚态 panel overflow hidden 防双挂', () => {
+  it('Vault 非内滚兜底与列表/树并存：内滚态 panel overflow hidden 且卸载外层胶囊防双挂拦截', () => {
     const vault = readSrc('pages/vault/Vault.vue')
     expect(vault).toMatch(/vaultPanelUsesInnerScroll/)
     expect(vault).toMatch(/\.vault-panel-body--inner-scroll\s*\{[\s\S]*?overflow:\s*hidden/)
-    expect(vault).toMatch(/<AppScrollJump\s+:target="vaultPanelBodyRef"/)
+    expect(vault).toMatch(
+      /<AppScrollJump\s+v-if="!vaultPanelUsesInnerScroll"\s+:target="vaultPanelBodyRef"/
+    )
+  })
+
+  it('scroll-jump.css：隐身态 .scroll-jump__capsule 默认禁命中，仅可见态开启 pointer-events:auto', () => {
+    const css = readFileSync(resolve(root, '../packages/design-tokens/css/scroll-jump.css'), 'utf8')
+    expect(css).toMatch(/\.scroll-jump__capsule\s*\{[\s\S]*?pointer-events:\s*none;/)
+    expect(css).toMatch(
+      /\.scroll-jump--visible\s+\.scroll-jump__capsule\s*\{[\s\S]*?pointer-events:\s*auto;/
+    )
+    expect(css).toMatch(
+      /@container\s+scroll-jump\s+scroll-state\(scrollable:\s*y\)\s*\{[\s\S]*?\.app-scroll-jump\.scroll-jump\s+\.scroll-jump__capsule\s*\{[\s\S]*?pointer-events:\s*auto;/
+    )
   })
 
   it('组件硬编码 fixed；无 absolute 定位分支', () => {
