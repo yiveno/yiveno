@@ -175,6 +175,33 @@ function createReplaceMock(state: ReplaceState) {
       ) {
         throw new Error(`asset_table_touched:${table}`)
       }
+      // 0101-26：replace/upsert 过防复活账本；非 asset 表
+      if (table === 'purged_tombstones') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  in() {
+                    return Promise.resolve({ data: [], error: null })
+                  }
+                }
+              }
+            }
+          },
+          delete() {
+            return {
+              eq() {
+                return {
+                  in() {
+                    return Promise.resolve({ error: null })
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
       if (table === 'memory_sync_backups') {
         return {
           insert(payload: unknown) {
@@ -367,9 +394,11 @@ describe('replace / restore 不碰 asset（I3）', () => {
     await replaceMemoryItems(env, OWNER, [rowToItem(makeRow(1)), rowToItem(makeRow(2))], {
       allowDestructiveShrink: true
     })
-    expect(state.tableCalls.every(t => t === 'memory_items' || t === 'memory_sync_backups')).toBe(
-      true
-    )
+    expect(
+      state.tableCalls.every(
+        t => t === 'memory_items' || t === 'memory_sync_backups' || t === 'purged_tombstones'
+      )
+    ).toBe(true)
     expect(state.tableCalls).not.toContain('user_preferences')
     expect(state.tableCalls).not.toContain('bookmark_notes')
     expect(state.tableCalls).not.toContain('user_note_entries')

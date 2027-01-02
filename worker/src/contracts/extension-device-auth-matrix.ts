@@ -233,6 +233,18 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
+    path: WORKER_ROUTES.MEMORY_SYNC_DEVICE_WATERMARK,
+    routePathLiteral: '/device/watermark',
+    routeFile: 'routes/memory-sync.ts',
+    middlewareLiteral: 'deviceAuth',
+    middlewareMount: 'router_use_all',
+    routerVar: 'memorySyncRouter',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
+    note: '设备 pull 水位上报；供云端墓碑回收确认 · 0101-26'
+  },
+  {
+    method: 'POST',
     path: WORKER_ROUTES.MEMORY_SYNC_ASSETS_PULL,
     routePathLiteral: '/assets/pull',
     routeFile: 'routes/memory-sync.ts',
@@ -569,6 +581,7 @@ export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApi
         WORKER_ROUTES.MEMORY_SYNC_PUSH,
         WORKER_ROUTES.MEMORY_SYNC_REPLACE,
         WORKER_ROUTES.MEMORY_SYNC_DELETE_ALL,
+        WORKER_ROUTES.MEMORY_SYNC_DEVICE_WATERMARK,
         WORKER_ROUTES.MEMORY_SYNC_ASSETS_PULL,
         WORKER_ROUTES.MEMORY_SYNC_ASSETS_PUSH
       ]),

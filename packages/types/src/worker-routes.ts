@@ -57,6 +57,7 @@ export const WORKER_ROUTES = {
   MEMORY_SYNC_REPLACE: '/api/memory/sync/replace',
   MEMORY_SYNC_RESTORE_LATEST_BACKUP: '/api/memory/sync/restore-latest-backup',
   MEMORY_SYNC_DELETE_ALL: '/api/memory/sync/delete-all',
+  MEMORY_SYNC_DEVICE_WATERMARK: '/api/memory/sync/device/watermark',
   MEMORY_SYNC_ASSETS_PULL: '/api/memory/sync/assets/pull',
   MEMORY_SYNC_ASSETS_PUSH: '/api/memory/sync/assets/push',
 

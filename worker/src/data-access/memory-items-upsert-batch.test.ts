@@ -57,9 +57,40 @@ type MockState = {
   upsertErrorMessage: string
 }
 
+/** 空防复活账本（0101-26 upsert 前置查询；本套测不注入命中）。 */
+function emptyPurgedTombstonesTable() {
+  return {
+    select(_cols: string) {
+      return {
+        eq(_col: string, _val: string) {
+          return {
+            in(_inCol: string, _vals: string[]) {
+              return Promise.resolve({ data: [], error: null })
+            }
+          }
+        }
+      }
+    },
+    delete() {
+      return {
+        eq(_col: string, _val: string) {
+          return {
+            in(_inCol: string, _vals: string[]) {
+              return Promise.resolve({ error: null })
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 function createBatchMockClient(state: MockState) {
   return {
-    from(_table: string) {
+    from(table: string) {
+      if (table === 'purged_tombstones') {
+        return emptyPurgedTombstonesTable()
+      }
       return {
         select(_cols: string) {
           return {
@@ -214,16 +245,16 @@ describe('upsertMemoryItems 分批与部分失败', () => {
       selectErrorMessage: 'boom',
       upsertErrorMessage: 'transient'
     }
-    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
-      createBatchMockClient(state) as never
-    )
 
     // 第 2 次 upsert 失败一次后，后续调用成功：把 fail 门限抬高
     let upsertN = 0
     const base = createBatchMockClient(state)
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue({
-      from(_table: string) {
-        const builder = base.from(_table)
+      from(table: string) {
+        if (table === 'purged_tombstones') {
+          return emptyPurgedTombstonesTable()
+        }
+        const builder = base.from(table)
         return {
           select: builder.select.bind(builder),
           upsert(rows: MemoryItemRow[]) {
@@ -271,7 +302,10 @@ describe('upsertMemoryItems 分批与部分失败', () => {
     }
     let selectN = 0
     spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue({
-      from(_table: string) {
+      from(table: string) {
+        if (table === 'purged_tombstones') {
+          return emptyPurgedTombstonesTable()
+        }
         return {
           select(_cols: string) {
             return {
