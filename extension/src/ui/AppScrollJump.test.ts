@@ -292,13 +292,62 @@ describe('AppScrollJump.vue', () => {
     expect(loadMorePage).toHaveBeenCalledTimes(2)
     expect(bottomBtn!.disabled).toBe(false)
     expect(toast.toasts.value).toHaveLength(0)
-    // 真底瞬时收敛：高度稳定时一轮即可；须滚到最终 scrollHeight
-    expect(el.scrollTo).toHaveBeenCalled()
+    // 分段平滑到达：先瞬时预定位到距底约一屏（2600），再平滑滚到最终 scrollHeight（3000）
     expect(el.scrollTo).toHaveBeenCalledWith(
-      expect.objectContaining({ top: 3000, behavior: 'auto' })
+      expect.objectContaining({ top: 2600, behavior: 'auto' })
+    )
+    expect(el.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ top: 3000, behavior: 'smooth' })
     )
     expect(Math.abs(currentScrollTop - (currentScrollHeight - clientHeight))).toBeLessThanOrEqual(2)
     resetAppToastStateForTests()
+  })
+
+  it('分页置底（prefers-reduced-motion）：直接瞬时滚底，不触发 behavior:smooth', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+      return {
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      } as MediaQueryList
+    })
+
+    const el = makeScrollEl({ scrollTop: 0, clientHeight: 200, scrollHeight: 3000 })
+    const loadMorePage = vi.fn(async () => undefined)
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(AppScrollJump, {
+            target: el,
+            hasMore: false,
+            loadedCount: 600,
+            totalCount: 600,
+            loadMorePage
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
+    await new Promise(done => setTimeout(done, 60))
+    await nextTick()
+
+    const scrollToMock = el.scrollTo as unknown as ReturnType<typeof vi.fn>
+    const behaviors = scrollToMock.mock.calls.map(
+      call => (call[0] as ScrollToOptions | undefined)?.behavior
+    )
+    expect(behaviors.length).toBeGreaterThanOrEqual(1)
+    expect(behaviors.every(b => b === 'auto')).toBe(true)
+    expect(Math.abs(el.scrollTop - (el.scrollHeight - el.clientHeight))).toBeLessThanOrEqual(2)
   })
 
   it('分页置底：用户滚轮中断续载，不抢滚动位置', async () => {

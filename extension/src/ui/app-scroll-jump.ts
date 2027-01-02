@@ -32,6 +32,22 @@ export { resolveScrollProgress, resolveScrollProgressDashLength }
 export const scrollAppJumpTargetToTop = scrollJumpTargetToTop
 export const scrollAppJumpTargetToBottom = scrollJumpTargetToBottom
 
+/** 瞬时定位到指定纵向位置（用于平滑置底前先预定位到距底约一屏处）。 */
+export function scrollAppJumpTargetToPositionInstant(
+  target: AppScrollJumpTarget | null,
+  top: number
+): void {
+  if (target == null) {
+    return
+  }
+  const safeTop = Math.max(0, Math.round(top))
+  if (target === 'document') {
+    window.scrollTo({ top: safeTop, behavior: 'auto' })
+    return
+  }
+  target.scrollTo({ top: safeTop, behavior: 'auto' })
+}
+
 /** 瞬时滚到底（用于虚拟列表真底收敛，避免 smooth 动画扫过千条未测行撑高 scrollHeight）。 */
 export function scrollAppJumpTargetToBottomInstant(target: AppScrollJumpTarget | null): void {
   if (target == null) {
@@ -55,8 +71,60 @@ export interface ScrollToTrueBottomOptions {
   waitForLayout?: (() => Promise<void>) | undefined
 }
 
+export interface ScrollToTrueBottomSmoothOptions extends ScrollToTrueBottomOptions {
+  /** 平滑段等待上限（ms），默认 450（300–450ms 克制区间）；支持 scrollend 提前结束 */
+  smoothTimeoutMs?: number | undefined
+  /** 测试注入：等待平滑段结束 */
+  waitForSmoothSettle?: (() => Promise<void>) | undefined
+}
+
 const DEFAULT_TRUE_BOTTOM_MAX_PASSES = 10
 const DEFAULT_TRUE_BOTTOM_TOLERANCE_PX = 2
+const DEFAULT_SMOOTH_SETTLE_TIMEOUT_MS = 450
+
+function defaultWaitForLayout(): Promise<void> {
+  return new Promise<void>(resolve => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => resolve())
+    } else {
+      setTimeout(resolve, 16)
+    }
+  })
+}
+
+function waitForSmoothScrollSettle(
+  target: AppScrollJumpTarget,
+  options: { signal?: AbortSignal | undefined; timeoutMs: number; tolerancePx: number }
+): Promise<void> {
+  if (options.signal?.aborted) {
+    return Promise.resolve()
+  }
+  const current = readAppScrollJumpGeometry(target)
+  if (!current || Math.max(0, current.maxScrollTop - current.scrollTop) <= options.tolerancePx) {
+    return Promise.resolve()
+  }
+  const scrollEventHost: EventTarget = target === 'document' ? window : target
+  return new Promise<void>(resolve => {
+    let settled = false
+    let timerId: ReturnType<typeof setTimeout> | null = null
+    const finish = () => {
+      if (settled) {
+        return
+      }
+      settled = true
+      if (timerId !== null) {
+        clearTimeout(timerId)
+        timerId = null
+      }
+      scrollEventHost.removeEventListener('scrollend', finish)
+      options.signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    scrollEventHost.addEventListener('scrollend', finish, { once: true })
+    options.signal?.addEventListener('abort', finish, { once: true })
+    timerId = setTimeout(finish, options.timeoutMs)
+  })
+}
 
 /**
  * 虚拟列表真底收敛：每轮瞬时跳到当前 scrollHeight，等待一帧虚拟窗口渲染与 RO 回写实测行高，
@@ -71,16 +139,7 @@ export async function scrollAppJumpTargetToTrueBottom(
   }
   const maxPasses = Math.max(1, Math.trunc(options.maxPasses ?? DEFAULT_TRUE_BOTTOM_MAX_PASSES))
   const tolerancePx = Math.max(0, options.tolerancePx ?? DEFAULT_TRUE_BOTTOM_TOLERANCE_PX)
-  const waitForLayout =
-    options.waitForLayout ??
-    (() =>
-      new Promise<void>(resolve => {
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(() => resolve())
-        } else {
-          setTimeout(resolve, 16)
-        }
-      }))
+  const waitForLayout = options.waitForLayout ?? defaultWaitForLayout
 
   for (let pass = 0; pass < maxPasses; pass += 1) {
     if (options.signal?.aborted) {
@@ -104,6 +163,81 @@ export async function scrollAppJumpTargetToTrueBottom(
     if (remainingPx <= tolerancePx && heightDeltaPx <= tolerancePx) {
       return true
     }
+  }
+
+  return !options.signal?.aborted
+}
+
+/**
+ * 虚拟列表平滑到达真底部（折中形态）：
+ * 1. reduced-motion 时直接走瞬时真底收敛，不触发 smooth；
+ * 2. 距真底超过 1×clientHeight 时，先瞬时预定位到距真底约一屏处，避免 smooth 扫过千条未测行；
+ * 3. 平滑滚动（behavior:'smooth'）最后一段到真底部，等待 scrollend（上限 ~450ms）与布局稳定；
+ * 4. 平滑段结束后若 RO 行高写回导致总高再变或距真底 > tolerancePx，复用瞬时收敛（≤2px、最多 10 轮）补齐。
+ */
+export async function scrollAppJumpTargetToTrueBottomSmooth(
+  target: AppScrollJumpTarget | null,
+  options: ScrollToTrueBottomSmoothOptions = {}
+): Promise<boolean> {
+  if (target == null || options.signal?.aborted) {
+    return false
+  }
+  if (prefersReducedMotion()) {
+    return scrollAppJumpTargetToTrueBottom(target, options)
+  }
+
+  const tolerancePx = Math.max(0, options.tolerancePx ?? DEFAULT_TRUE_BOTTOM_TOLERANCE_PX)
+  const smoothTimeoutMs = Math.max(
+    0,
+    Math.trunc(options.smoothTimeoutMs ?? DEFAULT_SMOOTH_SETTLE_TIMEOUT_MS)
+  )
+  const waitForLayout = options.waitForLayout ?? defaultWaitForLayout
+
+  const initial = readAppScrollJumpGeometry(target)
+  if (!initial) {
+    return false
+  }
+
+  const initialRemainingPx = Math.max(0, initial.maxScrollTop - initial.scrollTop)
+  if (initial.clientHeight > 0 && initialRemainingPx > initial.clientHeight) {
+    const preStageTop = Math.max(0, initial.maxScrollTop - initial.clientHeight)
+    scrollAppJumpTargetToPositionInstant(target, preStageTop)
+    await waitForLayout()
+    if (options.signal?.aborted) {
+      return false
+    }
+  }
+
+  const beforeSmooth = readAppScrollJumpGeometry(target)
+  if (!beforeSmooth) {
+    return false
+  }
+  scrollAppJumpTargetToBottom(target)
+  if (options.waitForSmoothSettle) {
+    await options.waitForSmoothSettle()
+  } else {
+    await waitForSmoothScrollSettle(target, {
+      signal: options.signal,
+      timeoutMs: smoothTimeoutMs,
+      tolerancePx
+    })
+  }
+  if (options.signal?.aborted) {
+    return false
+  }
+  await waitForLayout()
+  if (options.signal?.aborted) {
+    return false
+  }
+
+  const afterSmooth = readAppScrollJumpGeometry(target)
+  if (!afterSmooth) {
+    return false
+  }
+  const remainingPx = Math.max(0, afterSmooth.maxScrollTop - afterSmooth.scrollTop)
+  const heightDeltaPx = Math.abs(afterSmooth.scrollHeight - beforeSmooth.scrollHeight)
+  if (remainingPx > tolerancePx || heightDeltaPx > tolerancePx) {
+    return scrollAppJumpTargetToTrueBottom(target, options)
   }
 
   return !options.signal?.aborted

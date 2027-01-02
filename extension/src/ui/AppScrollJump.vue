@@ -25,6 +25,7 @@ import {
   scrollAppJumpTargetToBottom,
   scrollAppJumpTargetToTop,
   scrollAppJumpTargetToTrueBottom,
+  scrollAppJumpTargetToTrueBottomSmooth,
   type AppScrollJumpTarget,
   type ScrollJumpBottomProgress
 } from '@/ui/app-scroll-jump'
@@ -357,6 +358,10 @@ async function waitForVirtualLayoutSettle(): Promise<void> {
     requestAnimationFrame(() => resolve())
   })
   await nextTick()
+  await new Promise<void>(resolve => {
+    requestAnimationFrame(() => resolve())
+  })
+  await nextTick()
 }
 
 async function handleJumpBottom(): Promise<void> {
@@ -365,11 +370,14 @@ async function handleJumpBottom(): Promise<void> {
   }
   if (!props.hasMore || !props.loadMorePage) {
     if (props.loadMorePage) {
+      if (bottomLoadAbort) {
+        abortBottomLoad()
+      }
       const controller = new AbortController()
       bottomLoadAbort = controller
       bindManualAbortListeners(props.target)
       try {
-        const reached = await scrollAppJumpTargetToTrueBottom(props.target, {
+        const reached = await scrollAppJumpTargetToTrueBottomSmooth(props.target, {
           signal: controller.signal,
           waitForLayout: waitForVirtualLayoutSettle
         })
@@ -445,7 +453,7 @@ async function handleJumpBottom(): Promise<void> {
     if (controller.signal.aborted) {
       return
     }
-    const reached = await scrollAppJumpTargetToTrueBottom(props.target, {
+    const reached = await scrollAppJumpTargetToTrueBottomSmooth(props.target, {
       signal: controller.signal,
       waitForLayout: waitForVirtualLayoutSettle
     })

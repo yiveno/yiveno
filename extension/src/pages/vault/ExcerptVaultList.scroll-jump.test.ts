@@ -131,9 +131,15 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
 
     const scrollToSpy = vi.fn((options?: ScrollToOptions | number) => {
       const targetTop = typeof options === 'number' ? options : (options?.top ?? 0)
+      const behavior = typeof options === 'number' ? undefined : options?.behavior
       const maxTop = Math.max(0, getScrollHeight() - CLIENT_HEIGHT)
       currentScrollTop = Math.max(0, Math.min(targetTop, maxTop))
       scrollEl.dispatchEvent(new Event('scroll'))
+      if (behavior === 'smooth') {
+        queueMicrotask(() => {
+          scrollEl.dispatchEvent(new Event('scrollend'))
+        })
+      }
     })
     scrollEl.scrollTo = scrollToSpy as unknown as HTMLElement['scrollTo']
 
@@ -207,11 +213,15 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     expect(progressHistory[0]).toContain('ui_scroll_to_bottom_progress_counted')
     expect(toast.toasts.value).toHaveLength(0)
 
-    // 最终 scrollTop 到达 scrollHeight - clientHeight 容差内
+    // 最终 scrollTop 到达 scrollHeight - clientHeight 容差内，且触发了分段平滑段
     const maxScrollTop = getScrollHeight() - CLIENT_HEIGHT
     expect(maxScrollTop).toBeGreaterThan(200_000)
     expect(Math.abs(getScrollTop() - maxScrollTop)).toBeLessThanOrEqual(2)
-    expect(scrollToSpy).toHaveBeenCalledTimes(1)
+    const behaviors = scrollToSpy.mock.calls.map(
+      call => (call[0] as ScrollToOptions | undefined)?.behavior
+    )
+    expect(behaviors[0]).toBe('auto')
+    expect(behaviors).toContain('smooth')
 
     // 最后一项（item-2199）在虚拟列表可见窗口内渲染
     const lastItemEl = root.querySelector<HTMLElement>('[data-memory-item-id="item-2199"]')
@@ -251,7 +261,10 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     await flushFrames(3)
 
     expect(loadMorePage).not.toHaveBeenCalled()
-    expect(scrollToSpy).toHaveBeenCalledTimes(1)
+    const behaviors = scrollToSpy.mock.calls.map(
+      call => (call[0] as ScrollToOptions | undefined)?.behavior
+    )
+    expect(behaviors).toContain('smooth')
     expect(Math.abs(getScrollTop() - (getScrollHeight() - CLIENT_HEIGHT))).toBeLessThanOrEqual(2)
     expect(root.querySelector('[data-memory-item-id="item-119"]')).toBeTruthy()
   })
@@ -340,7 +353,18 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
       note: i % 3 === 0 ? `Note on item ${i}` : ''
     }))
 
-    // 模拟真实 ResizeObserver：每当摘录行挂载进虚拟窗口，回写实测高 188px（> 估高 108px）
+    // 模拟真实 ResizeObserver：每当摘录行挂载进虚拟窗口，回写实测高 188px（> 估高 108px）；
+    // 并记录最后一项回调，模拟平滑滚底后末尾卡片因字体/笔记二次撑高（260px）触发收敛校正。
+    let smoothHasFired = false
+    let lastRowLateGrowthFired = false
+    let triggerLastRowLateGrowth: (() => void) | null = null
+    const fireLastRowLateGrowthOnce = () => {
+      if (lastRowLateGrowthFired || !triggerLastRowLateGrowth) {
+        return
+      }
+      lastRowLateGrowthFired = true
+      triggerLastRowLateGrowth()
+    }
     globalThis.ResizeObserver = class {
       private cb: ResizeObserverCallback
       constructor(cb: ResizeObserverCallback) {
@@ -348,18 +372,29 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
       }
       observe(target: Element) {
         if (target instanceof HTMLElement && target.dataset.memoryItemId) {
-          queueMicrotask(() => {
+          const emitHeight = (height: number) => {
             this.cb(
               [
                 {
                   target,
-                  contentRect: { height: MEASURED_EXCERPT_STRIDE_PX } as DOMRectReadOnly,
-                  borderBoxSize: [{ blockSize: MEASURED_EXCERPT_STRIDE_PX, inlineSize: 600 }]
+                  contentRect: { height } as DOMRectReadOnly,
+                  borderBoxSize: [{ blockSize: height, inlineSize: 600 }]
                 } as unknown as ResizeObserverEntry
               ],
               this as unknown as ResizeObserver
             )
+          }
+          queueMicrotask(() => {
+            if (!lastRowLateGrowthFired || target.dataset.memoryItemId !== 'stress-01610') {
+              emitHeight(MEASURED_EXCERPT_STRIDE_PX)
+            }
+            if (smoothHasFired && target.dataset.memoryItemId === 'stress-01610') {
+              fireLastRowLateGrowthOnce()
+            }
           })
+          if (target.dataset.memoryItemId === 'stress-01610') {
+            triggerLastRowLateGrowth = () => emitHeight(260)
+          }
         }
       }
       unobserve() {}
@@ -450,7 +485,16 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     await nextTick()
 
     const scrollEl = root.querySelector<HTMLElement>('.excerpt-vault-scroll')!
-    const { getScrollTop, getScrollHeight } = bindVirtualScrollGeometry(scrollEl)
+    const { scrollToSpy, getScrollTop, getScrollHeight } = bindVirtualScrollGeometry(scrollEl)
+    // 平滑段结束（scrollend）时触发末条二次 RO 撑高，验证平滑后收敛校正兜底生效
+    scrollEl.addEventListener(
+      'scrollend',
+      () => {
+        smoothHasFired = true
+        fireLastRowLateGrowthOnce()
+      },
+      { once: true }
+    )
 
     // 先由哨兵触发一页并发续载（模拟用户刚接近哨兵或哨兵已忙时点击置底）
     triggerSentinel()
@@ -482,11 +526,75 @@ describe('ExcerptVaultList 置底按钮游标分页验收', () => {
     // 完成后 toast 已清理且无 error toast
     expect(toast.toasts.value).toHaveLength(0)
 
+    // 断言平滑段被触发，且平滑结束后 RO 行高回写触发收敛校正补齐
+    const behaviors = scrollToSpy.mock.calls.map(
+      call => (call[0] as ScrollToOptions | undefined)?.behavior
+    )
+    const smoothIndex = behaviors.indexOf('smooth')
+    expect(behaviors[0]).toBe('auto')
+    expect(smoothIndex).toBeGreaterThan(0)
+    expect(lastRowLateGrowthFired).toBe(true)
+    expect(behaviors.slice(smoothIndex + 1)).toContain('auto')
+
     // 实测高回写后仍稳定收敛到真底部 ≤2px
     const maxScrollTop = getScrollHeight() - CLIENT_HEIGHT
     expect(Math.abs(getScrollTop() - maxScrollTop)).toBeLessThanOrEqual(2)
     // 第 1611 条（stress-01610）在虚拟列表可见窗口内渲染
     const lastItemEl = root.querySelector<HTMLElement>('[data-memory-item-id="stress-01610"]')
     expect(lastItemEl).toBeTruthy()
+  })
+
+  it('prefers-reduced-motion：点置底走瞬时收敛，不触发 behavior:smooth，仍到达真底部 ≤2px', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+      return {
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      } as MediaQueryList
+    })
+
+    const rows = shallowRef<ExcerptVaultListRow[]>(makeRows(0, 600))
+    const loadMorePage = vi.fn(async () => undefined)
+
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(ExcerptVaultList, {
+            rows: rows.value,
+            detailExportMode: false,
+            selectedDetailExportIds: new Set<string>(),
+            detailExportSelectionRevision: 0,
+            hasMore: false,
+            loadingMore: false,
+            totalCount: 600,
+            listResetKey: 'all:',
+            loadMorePage
+          })
+      }
+    })
+    app.mount(root)
+    mounts.push(app)
+    await nextTick()
+
+    const scrollEl = root.querySelector<HTMLElement>('.excerpt-vault-scroll')!
+    const { scrollToSpy, getScrollTop, getScrollHeight } = bindVirtualScrollGeometry(scrollEl)
+
+    root.querySelector<HTMLButtonElement>('[data-testid="app-scroll-jump-bottom"]')!.click()
+    await flushFrames(6)
+
+    const behaviors = scrollToSpy.mock.calls.map(
+      call => (call[0] as ScrollToOptions | undefined)?.behavior
+    )
+    expect(behaviors.length).toBeGreaterThanOrEqual(1)
+    expect(behaviors.every(b => b === 'auto')).toBe(true)
+    expect(Math.abs(getScrollTop() - (getScrollHeight() - CLIENT_HEIGHT))).toBeLessThanOrEqual(2)
+    expect(root.querySelector('[data-memory-item-id="item-599"]')).toBeTruthy()
   })
 })
