@@ -18,16 +18,17 @@ function read(abs: string): string {
 }
 
 describe('批3 · 删除确认成功前不提前关', () => {
-  it('Vault：碎纸前不再 dismiss；失败写 deleteConfirmError；banner 有重试', () => {
+  it('Vault：碎纸前不再 dismiss；失败只写确认框 deleteConfirmError，无底部重复失败横幅', () => {
     const vue = read(resolve(vault, 'Vault.vue'))
     const fn = vue.slice(
       vue.indexOf('async function confirmDeleteMemoryItem'),
-      vue.indexOf('function retryShredFailedDeletes')
+      vue.indexOf('function handleOpenBookmark')
     )
     expect(fn).not.toMatch(/dismissDeleteConfirmAfterSuccess\(\)\s*\n\s*try/)
     expect(fn).toContain('deleteConfirmError.value = failMsg')
-    expect(vue).toContain('data-testid="vault-delete-shredder-fail-retry"')
-    expect(vue).toContain('retryShredFailedDeletes')
+    expect(vue).not.toContain('vault-delete-shredder-fail')
+    expect(vue).not.toContain('shredFailBanner')
+    expect(vue).not.toContain('retryShredFailedDeletes')
     expect(vue).toMatch(/:loading="batchDeleting"/)
   })
 

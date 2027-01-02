@@ -361,4 +361,103 @@ describe('undoImportBatch', () => {
     expect(softDelete).toHaveBeenCalledWith(unchanged.id)
     expect(removeBatch).toHaveBeenCalledWith('batch-1')
   })
+
+  it('undoImportBatch 分块走 getManyByIds + softDeleteMany，透传 done/total 进度且保留已改动条目', async () => {
+    const { computeImportItemContentHash } =
+      await import('@/application/import/import-content-hash')
+
+    const TOTAL = 450
+    const EDITED_INDEXES = new Set([0, 200, 449])
+    const allItems = Array.from({ length: TOTAL }, (_, idx) => {
+      const isEdited = EDITED_INDEXES.has(idx)
+      return createTextExcerptMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: {
+          selectedText: isEdited ? `edited-${idx}` : `orig-${idx}`,
+          pageTitle: `Title-${idx}`
+        },
+        captureEntry: 'import',
+        clues: { title: `Title-${idx}`, titleSource: 'user' }
+      })
+    })
+    const itemById = new Map(allItems.map(item => [item.id, item]))
+
+    const findBatch = vi.fn().mockResolvedValue({
+      batchId: 'batch-chunked',
+      ownerId: 'o',
+      fileName: 'bulk.md',
+      importedAt: '2027-01-01T00:00:00.000Z',
+      importedCount: TOTAL,
+      duplicateCount: 0,
+      failedCount: 0,
+      noteEntryIds: [],
+      items: allItems.map((item, idx) => ({
+        id: item.id,
+        contentHash: computeImportItemContentHash({
+          text: `orig-${idx}`,
+          title: `Title-${idx}`
+        })
+      }))
+    })
+
+    const getManyByIds = vi.fn(async (ids: readonly string[]) =>
+      ids
+        .map(id => itemById.get(id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    )
+    const softDeleteMany = vi.fn(
+      async (ids: readonly string[], _options?: { totalCountHint?: number }) => ({
+        deletedIds: [...ids],
+        notFoundIds: [],
+        failedIds: [],
+        newlyDeletedCount: ids.length,
+        hasDeletedExcerpt: true,
+        hasDeletedBookmark: false
+      })
+    )
+    const getById = vi.fn()
+    const softDelete = vi.fn()
+    const removeBatch = vi.fn(async () => undefined)
+    const progressSnapshots: Array<[number, number]> = []
+
+    const result = await undoImportBatch(
+      'batch-chunked',
+      {
+        getOwnerId: async () => 'o',
+        findBatch,
+        removeBatch,
+        getById,
+        getManyByIds,
+        softDelete,
+        softDeleteMany,
+        deleteNoteEntry: vi.fn(async () => null),
+        bumpVaultRevision: vi.fn(async () => 1),
+        scheduleCloudSync: vi.fn(),
+        scheduleEmbeddingMaintenance: vi.fn()
+      },
+      (done, total) => {
+        progressSnapshots.push([done, total])
+      }
+    )
+
+    expect(result.deletedCount).toBe(TOTAL - EDITED_INDEXES.size)
+    expect(result.retainedEditedCount).toBe(EDITED_INDEXES.size)
+    expect(result.missingCount).toBe(0)
+    expect(getById).not.toHaveBeenCalled()
+    expect(softDelete).not.toHaveBeenCalled()
+    // 450 条按 200 分块：200 / 200 / 50 共 3 轮
+    expect(getManyByIds).toHaveBeenCalledTimes(3)
+    expect(softDeleteMany).toHaveBeenCalledTimes(3)
+    for (const call of softDeleteMany.mock.calls) {
+      expect(call[1]?.totalCountHint).toBe(TOTAL)
+    }
+    expect(progressSnapshots).toEqual([
+      [0, 450],
+      [200, 450],
+      [400, 450],
+      [450, 450]
+    ])
+    expect(removeBatch).toHaveBeenCalledWith('batch-chunked')
+  })
 })

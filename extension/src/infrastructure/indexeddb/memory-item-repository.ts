@@ -1699,7 +1699,12 @@ export class MemoryItemRepository {
         deletedIds.push(...chunkOutcome.chunkAlreadyDeleted)
         chunkNewlyDeleted.push(...chunkOutcome.toPutNow)
         needsTombstoneBookmarks.push(...chunkOutcome.chunkBookmarks)
-      } catch {
+      } catch (error) {
+        logger.warn('Memory', '批量软删整块事务失败，降级逐条处理', {
+          ownerId,
+          chunkSize: chunkIds.length,
+          error: error instanceof Error ? error.message : String(error)
+        })
         // 整块事务失败时回退逐条读改写，保证单条失败隔离不整块回滚
         for (const id of chunkIds) {
           try {
@@ -1743,7 +1748,12 @@ export class MemoryItemRepository {
             } else {
               chunkNewlyDeleted.push(singleOutcome.entry)
             }
-          } catch {
+          } catch (singleError) {
+            logger.warn('Memory', '批量软删单条回退失败', {
+              ownerId,
+              id,
+              error: singleError instanceof Error ? singleError.message : String(singleError)
+            })
             failedIds.push(id)
           }
         }
@@ -1758,7 +1768,12 @@ export class MemoryItemRepository {
             ownerId
           )
           tombstoneOk = true
-        } catch {
+        } catch (error) {
+          logger.warn('Memory', '批量软删书签墓碑写入失败，跳过软删', {
+            ownerId,
+            count: needsTombstoneBookmarks.length,
+            error: error instanceof Error ? error.message : String(error)
+          })
           for (const entry of needsTombstoneBookmarks) {
             failedIds.push(entry.next.id)
           }
@@ -1777,7 +1792,12 @@ export class MemoryItemRepository {
               }
             )
             chunkNewlyDeleted.push(...needsTombstoneBookmarks)
-          } catch {
+          } catch (error) {
+            logger.warn('Memory', '批量软删书签整块写入失败，降级逐条写入', {
+              ownerId,
+              count: needsTombstoneBookmarks.length,
+              error: error instanceof Error ? error.message : String(error)
+            })
             for (const entry of needsTombstoneBookmarks) {
               try {
                 await indexedDBManager.withTransaction(
@@ -1790,7 +1810,12 @@ export class MemoryItemRepository {
                   }
                 )
                 chunkNewlyDeleted.push(entry)
-              } catch {
+              } catch (singleError) {
+                logger.warn('Memory', '批量软删单条书签写入失败', {
+                  ownerId,
+                  id: entry.next.id,
+                  error: singleError instanceof Error ? singleError.message : String(singleError)
+                })
                 failedIds.push(entry.next.id)
               }
             }

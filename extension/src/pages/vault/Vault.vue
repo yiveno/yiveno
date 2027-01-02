@@ -26,6 +26,7 @@ import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import { buildBookmarkVaultNodeMap } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import { logger } from '@/infrastructure/logging/logger'
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   ChromeBookmarkImportStateSchema,
@@ -322,8 +323,6 @@ const deleteConfirmError = ref('')
 const shreddingDelete = ref(false)
 /** 本次碎纸失败 id（原地标红）。 */
 const shredFailedIds = shallowRef<Set<string>>(new Set())
-/** 结尾红字失败数文案。 */
-const shredFailBanner = ref('')
 let shredAbort: AbortController | null = null
 
 const selectedDetailExportIds = shallowRef<Set<string>>(new Set())
@@ -2065,6 +2064,7 @@ function closeDeleteConfirm() {
   deleteConfirmOpen.value = false
   pendingDeleteIds.value = []
   deleteConfirmError.value = ''
+  shredFailedIds.value = new Set()
 }
 
 /** 删除成功后关确认框；不可走 closeDeleteConfirm（其在 batchDeleting 时会拒关）。 */
@@ -2242,7 +2242,6 @@ async function confirmDeleteMemoryItem() {
   batchDeleteProgressDone.value = 0
   batchDeleteProgressFailCount.value = 0
   deleteConfirmError.value = ''
-  shredFailBanner.value = ''
   shredFailedIds.value = new Set()
   shredAbort?.abort()
   shredAbort = new AbortController()
@@ -2251,7 +2250,7 @@ async function confirmDeleteMemoryItem() {
 
   let batchNeedsRevisionBump = false
 
-  // 成功前不关确认窗：失败可切重试；碎纸仪式与弹窗 loading 并行
+  // 成功前不关确认窗：失败仅在确认框内提示与重试，关框即放弃；碎纸仪式与弹窗 loading 并行
   try {
     const result = await runVaultDeleteShredder(
       buildVaultShredItems(ids),
@@ -2267,11 +2266,20 @@ async function confirmDeleteMemoryItem() {
                 if (isMultiBatch) batchNeedsRevisionBump = true
                 return 'not_found'
               }
+              logger.warn('Memory', '单条删除失败', {
+                id,
+                errorCode: response.errorCode,
+                error: 'error' in response ? response.error : undefined
+              })
               return 'fail'
             }
             if (isMultiBatch) batchNeedsRevisionBump = true
             return 'ok'
-          } catch {
+          } catch (error) {
+            logger.warn('Memory', '单条删除请求异常', {
+              id,
+              error: error instanceof Error ? error.message : String(error)
+            })
             return 'fail'
           }
         },
@@ -2283,7 +2291,20 @@ async function confirmDeleteMemoryItem() {
               totalCountHint
             })
             if (!response.ok) {
+              logger.warn('Memory', '批量删除分块请求失败', {
+                chunkSize: chunkIds.length,
+                totalCountHint,
+                errorCode: response.errorCode,
+                error: 'error' in response ? response.error : undefined
+              })
               return { deletedIds: [], notFoundIds: [], failedIds: [...chunkIds] }
+            }
+            if (response.failedIds.length > 0) {
+              logger.warn('Memory', '批量删除分块含失败条目', {
+                chunkSize: chunkIds.length,
+                failedCount: response.failedIds.length,
+                sampleFailedIds: response.failedIds.slice(0, 5)
+              })
             }
             if (
               isMultiBatch &&
@@ -2296,7 +2317,12 @@ async function confirmDeleteMemoryItem() {
               notFoundIds: response.notFoundIds,
               failedIds: response.failedIds
             }
-          } catch {
+          } catch (error) {
+            logger.warn('Memory', '批量删除分块请求异常', {
+              chunkSize: chunkIds.length,
+              totalCountHint,
+              error: error instanceof Error ? error.message : String(error)
+            })
             return { deletedIds: [], notFoundIds: [], failedIds: [...chunkIds] }
           }
         },
@@ -2319,7 +2345,6 @@ async function confirmDeleteMemoryItem() {
       exitBatchMode()
     } else {
       const failMsg = t('vault_delete_shred_fail_count', [String(result.failCount)])
-      shredFailBanner.value = failMsg
       deleteConfirmError.value = failMsg
       // 仅保留失败 id，便于确认钮重试
       pendingDeleteIds.value = [...result.failedIds]
@@ -2331,10 +2356,12 @@ async function confirmDeleteMemoryItem() {
       bumpDetailExportSelectionRevision()
     }
     focusVaultListAfterShred()
-  } catch {
-    const failMsg = t('vault_delete_failed')
-    shredFailBanner.value = failMsg
-    deleteConfirmError.value = failMsg
+  } catch (error) {
+    logger.warn('Memory', '删除编排执行异常', {
+      total: ids.length,
+      error: error instanceof Error ? error.message : String(error)
+    })
+    deleteConfirmError.value = t('vault_delete_failed')
   } finally {
     window.removeEventListener('keydown', handleShredEscapeKeydown)
     // 先结束碎纸锁，再统一 bump，使面板/媒体条只吃批末一次 revision
@@ -2357,16 +2384,6 @@ async function confirmDeleteMemoryItem() {
       refreshVisibleVaultPanel()
     }
   }
-}
-
-/** 碎纸失败 banner 一键重试：对仍挂起的失败 id 再跑确认删除。 */
-function retryShredFailedDeletes(): void {
-  if (batchDeleting.value || pendingDeleteIds.value.length < 1) {
-    return
-  }
-  shredFailBanner.value = ''
-  deleteConfirmOpen.value = true
-  void confirmDeleteMemoryItem()
 }
 
 /**
@@ -2876,27 +2893,6 @@ onUnmounted(() => {
         {{ t('vault_delete_shred_skip') }}
       </AppButton>
     </div>
-    <div
-      v-if="shredFailBanner"
-      class="vault-shred-fail"
-      data-testid="vault-delete-shredder-fail"
-      role="alert"
-    >
-      <span>{{ shredFailBanner }}</span>
-      <AppButton
-        type="button"
-        variant="outlined"
-        tone="danger"
-        data-testid="vault-delete-shredder-fail-retry"
-        :title="t('action_retry')"
-        :aria-label="t('action_retry')"
-        :disabled="batchDeleting || pendingDeleteIds.length < 1"
-        @click="retryShredFailedDeletes"
-      >
-        <AppIcon name="refresh" size="18px" />
-        <span>{{ t('action_retry') }}</span>
-      </AppButton>
-    </div>
   </main>
 </template>
 
@@ -2927,22 +2923,6 @@ onUnmounted(() => {
 .vault-shred-skip {
   /* 尺寸口径留给 AppButton；仅覆写碎纸跳过字号 */
   font-size: var(--text-dsr-skip);
-}
-
-.vault-shred-fail {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-  margin: 0 0 var(--space-sm);
-  padding: var(--space-xs) var(--space-dsr-skip-pad-x);
-  border-radius: var(--radius);
-  border: 1px solid var(--dsr-fail-outline);
-  background: var(--dsr-fail-bg);
-  color: var(--danger);
-  font-size: var(--text-dsr-skip);
-  line-height: 1.4;
 }
 
 .vault-batch-delete-progress {

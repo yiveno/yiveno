@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { memoryItemService } from '@/application/memory/memory-item-service'
+import { handleDeleteMemoryItemsBatch } from '@/background/handlers/memory-handler'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import {
   createBookmarkMemoryItem,
@@ -439,4 +440,156 @@ describe('memory-item-repository softDeleteMany & single-delete fast path', () =
 
     expect(batchTxCount).toBeLessThan(projectedLegacyTxCount / 50)
   }, 30_000)
+
+  it('真机等价回归：303 条含书签/媒体/框选预览混合经 handleDeleteMemoryItemsBatch 批删全成功', async () => {
+    const BOOKMARK_COUNT = 100
+    const MEDIA_EXCERPT_COUNT = 100
+    const REGION_EXCERPT_COUNT = 103
+    const TOTAL = BOOKMARK_COUNT + MEDIA_EXCERPT_COUNT + REGION_EXCERPT_COUNT
+    const now = '2027-01-02T03:00:00.000Z'
+
+    const bookmarks = Array.from({ length: BOOKMARK_COUNT }, (_, idx) =>
+      createBookmarkMemoryItem({
+        ownerId: OWNER_ID,
+        sourceLocalProfileId: OWNER_ID,
+        payload: {
+          title: `RealDevice Bookmark ${idx}`,
+          url: `${BASE_BOOKMARK_URL}/${idx}`,
+          chromeBookmarkId: `real-bm-${idx}`
+        },
+        now: () => now
+      })
+    )
+    const mediaExcerpts = Array.from({ length: MEDIA_EXCERPT_COUNT }, (_, idx) =>
+      createTextExcerptMemoryItem({
+        ownerId: OWNER_ID,
+        sourceLocalProfileId: OWNER_ID,
+        payload: {
+          selectedText: `realmedia${idx} mixed batch delete excerpt with image`,
+          sourceUrl: BASE_ARTICLE_URL,
+          pageTitle: `RealMedia ${idx}`
+        },
+        now: () => now
+      })
+    )
+    const regionExcerpts = Array.from({ length: REGION_EXCERPT_COUNT }, (_, idx) =>
+      createTextExcerptMemoryItem({
+        ownerId: OWNER_ID,
+        sourceLocalProfileId: OWNER_ID,
+        payload: {
+          selectedText: `realregion${idx} mixed batch delete excerpt with crop`,
+          sourceUrl: BASE_ARTICLE_URL,
+          pageTitle: `RealRegion ${idx}`
+        },
+        now: () => now
+      })
+    )
+    const allItems = [...bookmarks, ...mediaExcerpts, ...regionExcerpts]
+    expect(allItems).toHaveLength(303)
+    await memoryItemRepository.putMany(allItems)
+
+    // 挂载媒体引用（100 条共享同一 blob + 各自 ref）
+    const mediaSha = 'c'.repeat(64)
+    const mediaBlob: MemoryMediaBlobRecord = {
+      id: buildMemoryMediaBlobId(OWNER_ID, mediaSha),
+      ownerId: OWNER_ID,
+      sha256: mediaSha,
+      mimeType: 'image/webp',
+      byteSize: 24,
+      width: 16,
+      height: 16,
+      originalByteSize: 32,
+      originalMimeType: 'image/png',
+      encodedKind: 'webp',
+      isAnimated: false,
+      hasAlpha: false,
+      thumbByteSize: 0,
+      thumbWidth: 0,
+      thumbHeight: 0,
+      thumbMimeType: null,
+      createdAt: now,
+      lastAccessedAt: now,
+      bytes: new ArrayBuffer(24),
+      thumbBytes: null
+    }
+    const mediaRefs: MemoryMediaRefRecord[] = mediaExcerpts.map((item, idx) => ({
+      id: buildMemoryMediaRefId(OWNER_ID, item.id, `ref-${idx}`),
+      ownerId: OWNER_ID,
+      memoryItemId: item.id,
+      refKey: `ref-${idx}`,
+      sourceKind: 'markdown_image',
+      sourceUrl: BASE_ARTICLE_URL,
+      sourceUrlHash: `hash-${idx}`,
+      urlLooksSigned: false,
+      alt: `img-${idx}`,
+      status: 'ready',
+      blobSha256: mediaSha,
+      failureCode: null,
+      firstFrameOnly: false,
+      attemptCount: 1,
+      lastAttemptAt: now,
+      nextRetryAt: null,
+      createdAt: now,
+      updatedAt: now
+    }))
+    await memoryMediaRepository.putBlobWithRefsAtomic({ blob: mediaBlob, refs: mediaRefs })
+
+    // 挂载 103 条框选预览
+    for (const item of regionExcerpts) {
+      await regionPreviewRepository.put({
+        id: item.id,
+        ownerId: OWNER_ID,
+        memoryItemId: item.id,
+        bytes: new Uint8Array([1, 2, 3]).buffer,
+        mimeType: 'image/jpeg',
+        byteSize: 3,
+        width: 100,
+        height: 60,
+        capturedAt: now,
+        rectCss: { x: 0, y: 0, width: 100, height: 60 },
+        viewport: { width: 800, height: 600 },
+        devicePixelRatio: 1
+      })
+    }
+
+    const response = await handleDeleteMemoryItemsBatch({
+      ids: allItems.map(item => item.id),
+      totalCountHint: TOTAL,
+      suppressVaultRevisionBump: true
+    })
+
+    expect(response.ok).toBe(true)
+    if (response.ok && 'deletedIds' in response) {
+      expect(response.deletedIds).toHaveLength(TOTAL)
+      expect(response.notFoundIds).toEqual([])
+      expect(response.failedIds).toEqual([])
+    }
+
+    // 列表全清空
+    expect(await memoryItemRepository.listAllActiveByOwner()).toHaveLength(0)
+
+    // 100 条书签墓碑均写入
+    const tombstones = await readChromeBookmarkDeleteTombstoneIds(OWNER_ID)
+    for (let idx = 0; idx < BOOKMARK_COUNT; idx += 1) {
+      expect(tombstones.has(`real-bm-${idx}`)).toBe(true)
+    }
+
+    // 媒体引用全墓碑且收割后 blob 物理删除
+    const sampleRefs = await memoryMediaRepository.listRefsByItem(OWNER_ID, mediaExcerpts[0]!.id)
+    expect(sampleRefs).toHaveLength(1)
+    expect(sampleRefs[0]?.deletedAt).not.toBeNull()
+    await memoryMediaRepository.harvestTombstonedRefs(OWNER_ID, '2099-01-01T00:00:00.000Z')
+    expect(await memoryMediaRepository.getBlob(OWNER_ID, mediaSha)).toBeNull()
+
+    // 框选预览全清
+    expect(
+      await regionPreviewRepository.getByMemoryItemId(OWNER_ID, regionExcerpts[0]!.id)
+    ).toBeNull()
+    expect(
+      await regionPreviewRepository.getByMemoryItemId(
+        OWNER_ID,
+        regionExcerpts[REGION_EXCERPT_COUNT - 1]!.id
+      )
+    ).toBeNull()
+  }, 15_000)
 })

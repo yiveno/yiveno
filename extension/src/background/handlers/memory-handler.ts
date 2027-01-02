@@ -633,6 +633,16 @@ export async function handleDeleteMemoryItemsBatch(
       }
     }
 
+    if (result.failedIds.length > 0) {
+      logger.warn('Memory', '批量删除部分或全部条目失败', {
+        requested: input.ids.length,
+        deleted: result.deletedIds.length,
+        notFound: result.notFoundIds.length,
+        failed: result.failedIds.length,
+        sampleFailedIds: result.failedIds.slice(0, 5)
+      })
+    }
+
     flowOk('Memory', '批量删除条目', startedAt, {
       requested: input.ids.length,
       deleted: result.deletedIds.length,

@@ -216,7 +216,7 @@ describe('useImportHighlights', () => {
 
     await flow.undoLastImport()
     expect(flow.undoPerformed.value).toBe(true)
-    expect(deps.undo).toHaveBeenCalledWith('backup-batch')
+    expect(deps.undo).toHaveBeenCalledWith('backup-batch', expect.any(Function))
   })
 
   it('同包二次导入：全已有 → 停封箱、不演拆箱、不落库', async () => {
@@ -687,5 +687,67 @@ describe('useImportHighlights', () => {
     expect(flow.canConfirm.value).toBe(false)
     await flow.confirmImport()
     expect(vault).toHaveLength(3)
+  })
+
+  it('撤销进行中透传真实 done/total 进度并锁定 busyLocked', async () => {
+    const state: {
+      resolveUndo?: (res: ImportUndoResult) => void
+      onProgress?: (done: number, total: number) => void
+    } = {}
+    const deps = baseDeps({
+      parseFile: vi.fn(async () => ({
+        kind: 'candidates' as const,
+        detectedFormat: 'markdown',
+        candidates: [{ text: 'a', tags: [], originPath: 'a.md', dedupeKey: 'k' }],
+        skipped: []
+      })),
+      preview: vi.fn(async () => ({
+        newCount: 1,
+        duplicateCount: 0,
+        withinBatchDuplicateCount: 0,
+        sampleNewEntries: []
+      })),
+      commit: vi.fn(async () => ({
+        batchId: 'undo-progress-batch',
+        importedCount: 300,
+        duplicateCount: 0,
+        failedCount: 0,
+        failures: [],
+        noteOverflowCount: 0,
+        notesMergedCount: 0
+      })),
+      undo: vi.fn((_batchId, onProgress) => {
+        state.onProgress = onProgress
+        return new Promise<ImportUndoResult>(resolve => {
+          state.resolveUndo = resolve
+        })
+      }),
+      readFileBytes: vi.fn(async () => new Uint8Array([1]))
+    })
+
+    const flow = useImportHighlights(deps)
+    await flow.ingestFiles([makeFile('a.md')])
+    await flow.confirmImport()
+
+    const undoPromise = flow.undoLastImport()
+    expect(flow.undoInFlight.value).toBe(true)
+    expect(flow.busyLocked.value).toBe(true)
+    expect(flow.undoProgress.value).toEqual({ done: 0, total: 300 })
+
+    state.onProgress?.(200, 300)
+    expect(flow.undoProgress.value).toEqual({ done: 200, total: 300 })
+
+    state.onProgress?.(300, 300)
+    state.resolveUndo?.({
+      deletedCount: 300,
+      retainedEditedCount: 0,
+      missingCount: 0,
+      ownerMismatch: false
+    })
+    await undoPromise
+
+    expect(flow.undoInFlight.value).toBe(false)
+    expect(flow.busyLocked.value).toBe(false)
+    expect(flow.undoPerformed.value).toBe(true)
   })
 })

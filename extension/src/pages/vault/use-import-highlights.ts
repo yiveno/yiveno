@@ -34,7 +34,10 @@ export type ImportHighlightsDeps = {
   previewBackup: typeof previewLocalMemoryBackup
   commit: typeof commitImport
   commitBackup: typeof commitLocalMemoryBackupImport
-  undo: (batchId: string) => Promise<ImportUndoResult>
+  undo: (
+    batchId: string,
+    onProgress?: (done: number, total: number) => void
+  ) => Promise<ImportUndoResult>
   readFileBytes: (file: File) => Promise<Uint8Array>
   /** 测试可缩短；生产默认 15s。 */
   ingestStepTimeoutMs?: number
@@ -69,9 +72,9 @@ const defaultDeps: ImportHighlightsDeps = {
   previewBackup: previewLocalMemoryBackup,
   commit: commitImport,
   commitBackup: commitLocalMemoryBackupImport,
-  undo: async batchId => {
+  undo: async (batchId, onProgress) => {
     const { undoImportBatch } = await import('@/application/import/import-undo')
-    return undoImportBatch(batchId)
+    return undoImportBatch(batchId, undefined, onProgress)
   },
   readFileBytes: defaultReadFileBytes
 }
@@ -99,6 +102,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   const undoFailed = ref(false)
   const undoErrorKey = ref<MessageKey | null>(null)
   const undoInFlight = ref(false)
+  const undoProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 })
   const importCandidates = shallowRef<ImportCandidate[]>([])
   const backupContent = ref<string | null>(null)
   /** 最近一次选中的文件；失败重试可直接再 ingest，勿逼用户重选。 */
@@ -108,8 +112,10 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
   let activeAbortController: AbortController | null = null
 
   const canConfirm = computed(() => canConfirmImportPreview(preview.value))
-  /** 解析 / 落库进行中：禁关弹窗、禁重复确认（真实忙态；不演进度条）。 */
-  const busyLocked = computed(() => phase.value === 'parsing' || phase.value === 'importing')
+  /** 解析 / 落库 / 撤销进行中：禁关弹窗、禁重复确认（真实忙态；不演进度条）。 */
+  const busyLocked = computed(
+    () => phase.value === 'parsing' || phase.value === 'importing' || undoInFlight.value
+  )
   const isBackupImport = computed(() => backupContent.value != null)
 
   function resetToIdle(): void {
@@ -127,6 +133,7 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     undoFailed.value = false
     undoErrorKey.value = null
     undoInFlight.value = false
+    undoProgress.value = { done: 0, total: 0 }
     importCandidates.value = []
     backupContent.value = null
     lastIngestFiles.value = []
@@ -277,11 +284,14 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     }
     // 与倒放动画并行：不先标 performed；失败则 undoFailed 让仪式中止
     undoInFlight.value = true
+    undoProgress.value = { done: 0, total: importReport.value?.importedCount ?? 0 }
     undoFailed.value = false
     undoErrorKey.value = null
     undoResult.value = null
     try {
-      const result = await deps.undo(batchId)
+      const result = await deps.undo(batchId, (done, total) => {
+        undoProgress.value = { done, total }
+      })
       undoResult.value = result
       if (result.ownerMismatch) {
         undoFailed.value = true
@@ -315,6 +325,8 @@ export function useImportHighlights(deps: ImportHighlightsDeps = defaultDeps) {
     undoPerformed,
     undoFailed,
     undoErrorKey,
+    undoInFlight,
+    undoProgress,
     importProgress,
     importCancelling,
     canConfirm,
