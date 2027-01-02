@@ -2843,13 +2843,13 @@
     "message": "Select all"
   },
   "vault_batch_select_all_hint": {
-    "message": "Select all matching items in this view"
+    "message": "Select all matching items in this view. Shift-click to invert."
   },
   "vault_batch_deselect_all": {
     "message": "Clear selection"
   },
   "vault_batch_deselect_all_hint": {
-    "message": "Clear selection in this view"
+    "message": "Clear selection in this view. Shift-click to invert."
   },
   "vault_batch_delete": {
     "message": "Delete"

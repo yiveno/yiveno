@@ -705,10 +705,13 @@ export async function handleDeleteVaultBatchSelectionChunk(
       return toErrorResponse('MEMORY_OPERATION_FAILED', new Error(revisionCheck.reason))
     }
 
+    const isSearch = input.selection.filter.query.trim().length > 0
     const page = await listNextVaultBatchSelectionIdChunk({
       selection: input.selection,
       browseCursor: input.browseCursor ?? null,
-      searchOffset: input.searchOffset ?? 0,
+      // 搜索删除：恒 offset 0 重扫（删块后序列左移，推进 offset 会跳删）
+      searchOffset: isSearch ? 0 : (input.searchOffset ?? 0),
+      ...(isSearch ? { destructiveSearchRescan: true } : {}),
       ...optionalProp('limit', input.limit)
     })
 

@@ -87,7 +87,7 @@ describe('vault-batch-selection-state', () => {
     ).toBe(true)
   })
 
-  it('反选：all-matching 清空；explicit 转 all-matching 并排除已选', () => {
+  it('反选：all-matching 无排除→清空；explicit→all-matching 排除已选；有排除→只选排除集', () => {
     const allMatching = applyVaultBatchSelectAllOrClearMode(createEmptyVaultBatchSelection(), {
       filter: FILTER,
       snapshot: SNAPSHOT,
@@ -114,6 +114,27 @@ describe('vault-batch-selection-state', () => {
     if (inverted.mode !== 'all-matching') return
     expect([...inverted.excludedIds].sort()).toEqual(['a', 'b'])
     expect(countVaultBatchSelection(inverted)).toBe(18)
+
+    // 带排除集反选 = 只选排除集（转 explicit）
+    let withExclusions: VaultBatchSelectionState = applyVaultBatchSelectAllOrClearMode(
+      createEmptyVaultBatchSelection(),
+      { filter: FILTER, snapshot: SNAPSHOT, matchingCountAtSelect: 100 }
+    )
+    withExclusions = toggleVaultBatchSelectionId(withExclusions, 'ex-1')
+    withExclusions = toggleVaultBatchSelectionId(withExclusions, 'ex-2')
+    expect(withExclusions.mode).toBe('all-matching')
+    if (withExclusions.mode !== 'all-matching') return
+    expect(countVaultBatchSelection(withExclusions)).toBe(98)
+
+    const onlyExclusions = invertVaultBatchSelection(withExclusions, {
+      filter: FILTER,
+      snapshot: SNAPSHOT,
+      matchingCountAtSelect: 100
+    })
+    expect(onlyExclusions.mode).toBe('explicit')
+    if (onlyExclusions.mode !== 'explicit') return
+    expect([...onlyExclusions.selectedIds].sort()).toEqual(['ex-1', 'ex-2'])
+    expect(countVaultBatchSelection(onlyExclusions)).toBe(2)
   })
 
   it('explicit 勾选切换与删后收敛', () => {

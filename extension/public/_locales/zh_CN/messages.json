@@ -2842,13 +2842,13 @@
     "message": "全选"
   },
   "vault_batch_select_all_hint": {
-    "message": "全选当前筛选下的全部条目"
+    "message": "全选当前筛选下的全部条目。按住 Shift 点击可反选。"
   },
   "vault_batch_deselect_all": {
     "message": "取消全选"
   },
   "vault_batch_deselect_all_hint": {
-    "message": "取消当前视图的勾选"
+    "message": "取消当前视图的勾选。按住 Shift 点击可反选。"
   },
   "vault_batch_delete": {
     "message": "删除"

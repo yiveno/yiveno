@@ -127,7 +127,8 @@ export function applyVaultBatchSelectAllOrClearMode(
 
 /**
  * 反选（模式翻转）：
- * - all-matching → 清空；
+ * - all-matching 无排除 → 清空；
+ * - all-matching 有排除 → **只选排除集**（转 explicit）；
  * - explicit → all-matching + 排除当前已选。
  */
 export function invertVaultBatchSelection(
@@ -139,7 +140,10 @@ export function invertVaultBatchSelection(
   }
 ): VaultBatchSelectionState {
   if (state.mode === 'all-matching') {
-    return createEmptyVaultBatchSelection()
+    if (state.excludedIds.size === 0) {
+      return createEmptyVaultBatchSelection()
+    }
+    return { mode: 'explicit', selectedIds: new Set(state.excludedIds) }
   }
   return {
     mode: 'all-matching',

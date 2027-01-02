@@ -245,12 +245,21 @@ export async function countVaultBatchMatchingSelection(
   return count
 }
 
-/** 分块解析下一页纳入选中的 id（浏览 cursor / 搜索 offset）。 */
+/**
+ * 分块解析下一页纳入选中的 id。
+ * - 浏览：keyset 游标（删改后仍前进，不依赖稳定 offset）
+ * - 搜索只读（导出/解析）：可用 searchOffset 切片
+ * - 搜索破坏性（分块删除）：必须 `destructiveSearchRescan=true` → **恒 offset 0 重扫**
+ *   理由：删首块后活库过滤序列左移；若继续推进 offset 会跳过下一批（450 命中只删 250 的根因）。
+ *   Omnibox 搜索无稳定删除游标，故选恒重扫而非游标化。
+ */
 export async function listNextVaultBatchSelectionIdChunk(input: {
   selection: VaultBatchScanSelection
   browseCursor?: VaultUnionKey | null
   searchOffset?: number
   limit?: number
+  /** 搜索分块删除：忽略 searchOffset，恒从 0 取下一块剩余命中。 */
+  destructiveSearchRescan?: boolean
 }): Promise<{
   ids: string[]
   browseCursor: VaultUnionKey | null
@@ -260,15 +269,17 @@ export async function listNextVaultBatchSelectionIdChunk(input: {
   const query = input.selection.filter.query.trim()
   const limit = input.limit ?? VAULT_BATCH_SCAN_DEFAULT_CHUNK
   if (query) {
+    const offset = input.destructiveSearchRescan === true ? 0 : (input.searchOffset ?? 0)
     const page = await listVaultBatchMatchingSearchIdsPage({
       selection: input.selection,
-      offset: input.searchOffset ?? 0,
+      offset,
       limit
     })
     return {
       ids: page.ids,
       browseCursor: null,
-      searchOffset: page.nextOffset,
+      // 破坏性重扫：调用方下一轮仍应传 0；回 0 防误推进
+      searchOffset: input.destructiveSearchRescan === true ? 0 : page.nextOffset,
       hasMore: page.hasMore
     }
   }
@@ -303,6 +314,7 @@ export async function resolveAllVaultBatchSelectionIds(
       browseCursor,
       searchOffset: searchOffset ?? 0,
       limit: Math.min(VAULT_BATCH_SCAN_DEFAULT_CHUNK, remaining)
+      // 只读解析：可安全推进 offset
     })
     ids.push(...page.ids)
     if (!page.hasMore) {
@@ -317,6 +329,45 @@ export async function resolveAllVaultBatchSelectionIds(
   }
 
   return { ids, truncated }
+}
+
+/**
+ * 搜索态破坏性分块迭代：恒 offset 0，直到无剩余命中。
+ * 供回归测 / 删除编排复用（与 handler 同口径）。
+ */
+export async function collectVaultBatchSearchIdsByDestructiveRescan(
+  selection: VaultBatchScanSelection,
+  options: {
+    limit?: number
+    /** 每取一块后从活序列移除这些 id（模拟已软删）。 */
+    afterChunk?: (ids: readonly string[]) => void | Promise<void>
+  } = {}
+): Promise<string[]> {
+  const limit = options.limit ?? VAULT_BATCH_SCAN_DEFAULT_CHUNK
+  const collected: string[] = []
+  const seen = new Set<string>()
+  while (true) {
+    const page = await listNextVaultBatchSelectionIdChunk({
+      selection,
+      destructiveSearchRescan: true,
+      limit
+    })
+    if (page.ids.length === 0) {
+      break
+    }
+    for (const id of page.ids) {
+      if (seen.has(id)) {
+        throw new Error(`destructive_rescan_duplicate:${id}`)
+      }
+      seen.add(id)
+      collected.push(id)
+    }
+    await options.afterChunk?.(page.ids)
+    if (!page.hasMore) {
+      break
+    }
+  }
+  return collected
 }
 
 /** 供测试：判断 MemoryItem 是否计入 all-matching。 */

@@ -193,6 +193,7 @@ import {
   countVaultBatchSelection,
   createEmptyVaultBatchSelection,
   createVaultBatchFilterDescriptor,
+  invertVaultBatchSelection,
   isVaultBatchAllMatchingSelected,
   isVaultBatchRowSelected,
   removeIdsFromVaultBatchSelection,
@@ -940,13 +941,8 @@ async function refreshAllMatchingSelectedCount(): Promise<void> {
   }
 }
 
-async function handleBatchSelectAllOrClear(): Promise<void> {
+async function handleBatchSelectAllOrClear(event?: MouseEvent): Promise<void> {
   if (batchSelectAllBusy.value) {
-    return
-  }
-  if (isVaultBatchAllMatchingSelected(batchSelection.value)) {
-    batchSelection.value = createEmptyVaultBatchSelection()
-    bumpDetailExportSelectionRevision()
     return
   }
 
@@ -956,6 +952,30 @@ async function handleBatchSelectAllOrClear(): Promise<void> {
     sort: VAULT_BROWSE_SORT
   })
   if (!filter) {
+    return
+  }
+
+  // Shift+全选 = 反选（带排除集 → 只选排除集；无排除全选 → 清空；explicit → all-matching 排除已选）
+  if (event?.shiftKey === true) {
+    const vaultRevision = await getMemoryVaultRevision()
+    batchSelection.value = invertVaultBatchSelection(batchSelection.value, {
+      filter,
+      snapshot: {
+        vaultRevision,
+        capturedAt: new Date().toISOString()
+      },
+      matchingCountAtSelect: provisionalMatchingSelectableCount.value
+    })
+    bumpDetailExportSelectionRevision()
+    if (batchSelection.value.mode === 'all-matching') {
+      void refreshAllMatchingSelectedCount()
+    }
+    return
+  }
+
+  if (isVaultBatchAllMatchingSelected(batchSelection.value)) {
+    batchSelection.value = createEmptyVaultBatchSelection()
+    bumpDetailExportSelectionRevision()
     return
   }
 
@@ -2268,7 +2288,6 @@ async function confirmDeleteMemoryItem() {
     let failCount = 0
     const failedIds: string[] = []
     let browseCursor: { savedAt: string; id: string } | null = null
-    let searchOffset = 0
 
     try {
       const selection = serializeVaultBatchAllMatchingSelection(selectionState)
@@ -2276,7 +2295,8 @@ async function confirmDeleteMemoryItem() {
         const response = await deleteVaultBatchSelectionChunk({
           selection,
           browseCursor,
-          searchOffset,
+          // 搜索态：SW 内恒 offset 0 重扫；浏览态用 browseCursor
+          searchOffset: 0,
           limit: 200,
           suppressVaultRevisionBump: true,
           totalCountHint: totalHint
@@ -2301,7 +2321,6 @@ async function confirmDeleteMemoryItem() {
           break
         }
         browseCursor = response.browseCursor
-        searchOffset = response.searchOffset ?? searchOffset
       }
 
       if (failCount === 0) {
