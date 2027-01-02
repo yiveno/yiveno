@@ -213,6 +213,8 @@ export async function persistSyncPrefsAfterPush(input: {
   lastPushedAt: string | undefined
   pushDeadLetters: PushDeadLetters | undefined
   clearBackoff: boolean
+  /** pull 拉全完成后物理移除续拉游标 */
+  clearLastPullCursor?: boolean
 }): Promise<SyncPrefs> {
   const next: SyncPrefs = { ...input.base }
   if (input.lastPulledAt) {
@@ -232,6 +234,9 @@ export async function persistSyncPrefsAfterPush(input: {
   }
   if (input.clearBackoff) {
     delete next.pushBackoff
+  }
+  if (input.clearLastPullCursor) {
+    delete next.lastPullCursor
   }
   const parsed = SyncPrefsSchema.parse(next)
   await setSyncPrefs(parsed)

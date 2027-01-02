@@ -5,7 +5,7 @@
  * 显式 listRefreshing：延迟防闪后叠模糊遮罩 + loading 图标（不用进度条）。
  * ready 切 tab / 默认同视图静默重拉不置本态（见 vault-excerpt-list-loading）。
  */
-import { computed, ref, type ComponentPublicInstance } from 'vue'
+import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
 
 import { resolveEmptyVaultSyncSurface } from '@/core/identity/empty-vault-sync-surface'
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
@@ -145,14 +145,27 @@ const vaultSurfaceEmpty = computed(() => {
   return false
 })
 
-/** 空库云同步分流：仅拉取中 / 失败（runtime 实证）优先于默认空库文案。 */
+/** 本会话曾见非空 → 删空后不走云拉回分流。 */
+const sessionSawNonEmpty = ref(false)
+watch(
+  vaultSurfaceEmpty,
+  empty => {
+    if (!empty) {
+      sessionSawNonEmpty.value = true
+    }
+  },
+  { immediate: true }
+)
+
+/** 空库云同步分流：仅冷启动空库；拉取中 / 失败（runtime 实证）优先于默认空库文案。 */
 const emptyVaultCloudSurface = computed(() => {
   const ctx = props.cloudSyncContext
   return resolveEmptyVaultSyncSurface({
     vaultEmpty: vaultSurfaceEmpty.value,
     runtimeKnown: ctx != null,
     runtime: ctx?.syncRuntime ?? null,
-    nowMs: Date.now()
+    nowMs: Date.now(),
+    allowCloudSyncSurface: !sessionSawNonEmpty.value
   })
 })
 

@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import {
   getMemorySyncStatus,
-  pullMemoryItems,
+  pullMemoryItemsPage,
   replaceMemoryItems,
   restoreMemoryItemsFromLatestBackup,
   deleteAllCloudMemoryForOwner,
@@ -21,7 +21,9 @@ import { deviceAuth } from '../middleware/device-auth'
 import {
   MEMORY_SYNC_BATCH_MAX,
   MEMORY_SYNC_PULL_MAX,
+  MEMORY_SYNC_REPLACE_MAX,
   MemoryItemSchema,
+  MemoryPullCursorSchema,
   type MemoryItem
 } from '../schemas/memory-item'
 import {
@@ -80,7 +82,7 @@ const PushBodySchema = z.object({
 })
 
 const ReplaceBodySchema = z.object({
-  items: z.array(MemoryItemSchema).max(MEMORY_SYNC_PULL_MAX),
+  items: z.array(MemoryItemSchema).max(MEMORY_SYNC_REPLACE_MAX),
   /** 允许写入条数少于云端现有（仅显式危险路径） */
   allowDestructiveShrink: z.boolean().optional()
 })
@@ -152,7 +154,7 @@ memorySyncRouter.get('/status', async c => {
   }
 })
 
-/** POST /api/memory/sync/pull — MVP 全量或按 updated_at 增量拉取 */
+/** POST /api/memory/sync/pull — (updated_at,id) 游标单页；客户端循环至 hasMore=false */
 memorySyncRouter.post('/pull', async c => {
   const denied = await requireProForSync(c)
   if (denied) return denied
@@ -167,8 +169,10 @@ memorySyncRouter.post('/pull', async c => {
   }
 
   const PullBodySchema = z.object({
-    /** 仅拉取 updated_at 严格大于该 ISO 时间的条目（含软删翻新） */
-    since: z.string().datetime().optional()
+    /** 无 cursor 时：updated_at 严格大于该 ISO（兼容旧水位 / 增量窗） */
+    since: z.string().datetime().optional(),
+    /** 排他游标下界；优先于 since */
+    cursor: MemoryPullCursorSchema.optional()
   })
   const parsed = PullBodySchema.safeParse(body ?? {})
   if (!parsed.success) {
@@ -176,29 +180,41 @@ memorySyncRouter.post('/pull', async c => {
   }
 
   try {
-    const pulled = await pullMemoryItems(c.env, userId, MEMORY_SYNC_PULL_MAX, {
-      onOverflow: 'error',
-      ...(parsed.data.since ? { since: parsed.data.since } : {})
+    const pulled = await pullMemoryItemsPage(c.env, userId, {
+      ...(parsed.data.cursor ? { cursor: parsed.data.cursor } : {}),
+      ...(!parsed.data.cursor && parsed.data.since ? { since: parsed.data.since } : {})
     })
+    // 安全阀：单页不得超过 MEMORY_SYNC_PULL_MAX（= PAGE_SIZE）
+    if (pulled.items.length > MEMORY_SYNC_PULL_MAX) {
+      logErrorMessage('[MemorySync] pull 单页超安全阀', {
+        userId,
+        count: pulled.items.length,
+        max: MEMORY_SYNC_PULL_MAX
+      })
+      return c.json({ error: 'memory_pull_page_overflow' }, 500)
+    }
     info('[MemorySync] pull', {
       userId,
       count: pulled.items.length,
       droppedCount: pulled.droppedCount,
-      since: parsed.data.since ?? null
+      hasMore: pulled.hasMore,
+      since: parsed.data.since ?? null,
+      cursor: parsed.data.cursor ?? null
     })
     return c.json({
       success: true,
-      data: { items: pulled.items, droppedCount: pulled.droppedCount }
+      data: {
+        items: pulled.items,
+        droppedCount: pulled.droppedCount,
+        nextCursor: pulled.nextCursor,
+        hasMore: pulled.hasMore
+      }
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[MemorySync] pull 异常', { detail: msg, userId })
     if (msg === 'supabase_not_configured') {
       return c.json({ error: msg }, 500)
-    }
-    if (msg === 'memory_pull_limit_exceeded') {
-      // 诚实归因：云端条数超过压力点边界，禁止静默截断
-      return c.json({ error: msg }, 413)
     }
     if (msg === 'memory_pull_count_mismatch') {
       return c.json({ error: msg }, 500)

@@ -82,6 +82,11 @@ vi.mock('@/application/identity/purge-owner-local-data', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
+  pullRemoteMemoryItemsPage: async (...args: unknown[]) => ({
+    items: await pullRemoteMemoryItemsMock(...args),
+    nextCursor: null,
+    hasMore: false
+  }),
   replaceRemoteWithLocalItems: vi.fn()
 }))
 

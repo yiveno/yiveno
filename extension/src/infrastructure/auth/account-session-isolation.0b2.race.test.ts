@@ -214,6 +214,11 @@ vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
+  pullRemoteMemoryItemsPage: async (...args: unknown[]) => ({
+    items: await pullRemoteMemoryItemsMock(...args),
+    nextCursor: null,
+    hasMore: false
+  }),
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
   replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock,
   deleteRemoteAccount: deleteRemoteAccountMock

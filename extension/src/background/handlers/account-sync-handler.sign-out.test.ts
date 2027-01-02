@@ -156,6 +156,7 @@ vi.mock('@/application/auth/flush-account-excerpts-to-cloud', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: vi.fn(),
   pullRemoteMemoryItems: vi.fn(),
+  pullRemoteMemoryItemsPage: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
   pushRemoteMemoryItems: vi.fn(),
   replaceRemoteWithLocalItems: vi.fn()
 }))

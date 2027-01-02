@@ -66,6 +66,7 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: vi.fn(),
+  pullRemoteMemoryItemsPage: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
   replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
 }))
 

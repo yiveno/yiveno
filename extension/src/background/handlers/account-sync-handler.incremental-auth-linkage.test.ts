@@ -159,6 +159,11 @@ vi.mock('@/application/sync/preference-asset-sync', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
+  pullRemoteMemoryItemsPage: async (...args: unknown[]) => ({
+    items: await pullRemoteMemoryItemsMock(...args),
+    nextCursor: null,
+    hasMore: false
+  }),
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
   replaceRemoteWithLocalItems: vi.fn(async () => ({ written: 0, backupId: 'b1' })),
   pullRemoteSyncAssets: vi.fn(async () => ({ preference: null, bookmarkNotes: [] })),

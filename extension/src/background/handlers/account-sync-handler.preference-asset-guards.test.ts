@@ -262,6 +262,11 @@ vi.mock('@/application/identity/login-migration', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
+  pullRemoteMemoryItemsPage: async (...args: unknown[]) => ({
+    items: await pullRemoteMemoryItemsMock(...args),
+    nextCursor: null,
+    hasMore: false
+  }),
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
   replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock,
   pullRemoteSyncAssets: (...args: unknown[]) => pullRemoteSyncAssetsMock(...args),

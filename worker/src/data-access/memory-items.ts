@@ -12,7 +12,8 @@ import {
   MEMORY_SYNC_IN_FILTER_BATCH_SIZE,
   MEMORY_SYNC_PAGE_SIZE,
   MemoryItemSchema,
-  type MemoryItem
+  type MemoryItem,
+  type MemoryPullCursor
 } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -135,34 +136,44 @@ export async function getMemorySyncStatus(
 }
 
 /**
- * 拉取策略：range 分页 + exact count 校验（非复合游标）。
- * 理由：与 PostgREST `max_rows` 硬顶对齐；实现简单、易测；并发变更导致条数不一致时 fail-closed。
- * 复合游标在同秒多行边界更稳，但本批优先 count 不变量与可测性。
+ * MCP 扫描等内部拉全：range 分页 + exact count；可软顶 truncate。
+ * 同步 HTTP pull 走 `pullMemoryItemsPage`（游标单页，客户端拉全）。
  */
 export type PullMemoryItemsOptions = {
   /** 仅拉取 updated_at 严格大于该 ISO 的条目（含软删翻新） */
   since?: string
   /**
    * 匹配条数超过 `limit` 时：
-   * - `error`（默认）：显式 `memory_pull_limit_exceeded`，禁止静默截断
+   * - `error`（默认）：显式 `memory_pull_limit_exceeded`（仅 MCP/内部扫描保留）
    * - `truncate`：仅 MCP 扫描等显式允许的软顶；仍分页拉满 `limit`，不假装已拉全库
    */
   onOverflow?: 'error' | 'truncate'
 }
 
-/** 统计匹配行数（含软删；可带 since）。 */
+/** 同步 HTTP pull 单页选项。 */
+export type PullMemoryItemsPageOptions = {
+  /** 无 cursor 时：updated_at 严格大于该 ISO（兼容旧水位） */
+  since?: string
+  /** 排他游标下界；(updated_at, id) 严格大于；优先于 since */
+  cursor?: MemoryPullCursor
+  /**
+   * 本页上限；默认 / 封顶均为 MEMORY_SYNC_PAGE_SIZE（单次请求安全阀）。
+   * 禁止客户端以更大 limit 绕过分页。
+   */
+  limit?: number
+}
+
+/** 统计匹配行数（含软删；可带 since / cursor）。 */
 async function countMemoryItemsForPull(
   supabase: SupabaseClient,
   ownerId: string,
-  since?: string
+  bounds: { since?: string; cursor?: MemoryPullCursor } = {}
 ): Promise<number> {
   let query = supabase
     .from('memory_items')
     .select('id', { count: 'exact', head: true })
     .eq('owner_id', ownerId)
-  if (since) {
-    query = query.gt('updated_at', since)
-  }
+  query = applyPullLowerBound(query, bounds)
   const { count, error } = await query
   if (error) {
     logErrorMessage('[MemorySync] pull count 失败', { detail: error.message, ownerId })
@@ -171,8 +182,31 @@ async function countMemoryItemsForPull(
   return count ?? 0
 }
 
-/** 按稳定序（updated_at desc, id desc）取一页 range。 */
-async function fetchMemoryItemRowsPage(
+/** PostgREST 链式 builder 最小面（避免 any）。 */
+type PullQueryBuilder = {
+  gt: (column: string, value: string) => PullQueryBuilder
+  or: (filter: string) => PullQueryBuilder
+}
+
+/** 施加 since / cursor 排他下界（cursor 优先）。 */
+function applyPullLowerBound<T extends PullQueryBuilder>(
+  query: T,
+  bounds: { since?: string; cursor?: MemoryPullCursor }
+): T {
+  const cursor = bounds.cursor
+  if (cursor) {
+    // (updated_at, id) > (cursor.updatedAt, cursor.id)；时间戳须双引号（含 : / .）
+    const u = `"${cursor.updatedAt}"`
+    return query.or(`and(updated_at.gt.${u}),and(updated_at.eq.${u},id.gt.${cursor.id})`) as T
+  }
+  if (bounds.since) {
+    return query.gt('updated_at', bounds.since) as T
+  }
+  return query
+}
+
+/** 按稳定序（updated_at asc, id asc）取一页 range（MCP/内部拉全）。 */
+async function fetchMemoryItemRowsPageRange(
   supabase: SupabaseClient,
   ownerId: string,
   from: number,
@@ -183,8 +217,8 @@ async function fetchMemoryItemRowsPage(
     .from('memory_items')
     .select('*')
     .eq('owner_id', ownerId)
-    .order('updated_at', { ascending: false })
-    .order('id', { ascending: false })
+    .order('updated_at', { ascending: true })
+    .order('id', { ascending: true })
     .range(from, to)
   if (since) {
     query = query.gt('updated_at', since)
@@ -202,10 +236,47 @@ async function fetchMemoryItemRowsPage(
   return (data as MemoryItemRow[] | null) ?? []
 }
 
+/**
+ * 游标单页：ASC (updated_at, id)；多取 1 条判 hasMore。
+ * 空页但 count>0 → memory_pull_count_mismatch。
+ */
+async function fetchMemoryItemRowsByCursor(
+  supabase: SupabaseClient,
+  ownerId: string,
+  pageLimit: number,
+  bounds: { since?: string; cursor?: MemoryPullCursor }
+): Promise<MemoryItemRow[]> {
+  let query = supabase
+    .from('memory_items')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('updated_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(pageLimit)
+  query = applyPullLowerBound(query, bounds)
+  const { data, error } = await query
+  if (error) {
+    logErrorMessage('[MemorySync] pull 游标页失败', {
+      detail: error.message,
+      ownerId,
+      since: bounds.since ?? null,
+      cursor: bounds.cursor ?? null
+    })
+    throw new Error('memory_pull_failed')
+  }
+  return (data as MemoryItemRow[] | null) ?? []
+}
+
 /** pull 映射结果：合法条目 + 单行校验失败数（客户端须 fail-closed）。 */
 export type PullMemoryItemsMapped = {
   items: MemoryItem[]
   droppedCount: number
+}
+
+/** 同步 HTTP pull 单页结果。 */
+export type PullMemoryItemsPageResult = PullMemoryItemsMapped & {
+  nextCursor: MemoryPullCursor | null
+  hasMore: boolean
 }
 
 function mapRowsToMemoryItems(rows: MemoryItemRow[], ownerId: string): PullMemoryItemsMapped {
@@ -223,9 +294,60 @@ function mapRowsToMemoryItems(rows: MemoryItemRow[], ownerId: string): PullMemor
 }
 
 /**
- * 拉取某账号 Memory（含软删，便于本机对齐）。可按 updated_at 增量。
- * 超过 PostgREST 单页上限时分页拉全；条数与 count 不一致 → 显式报错。
- * 单行 schema 失败计入 droppedCount，不静默当成功全集。
+ * 同步 HTTP pull：单页游标（客户端循环拉全）。
+ * 单页上限 = MEMORY_SYNC_PAGE_SIZE（MEMORY_SYNC_PULL_MAX 安全阀）；总量不拒绝。
+ * 软删墓碑随页下发；单行 schema 失败计入 droppedCount。
+ */
+export async function pullMemoryItemsPage(
+  env: Env,
+  ownerId: string,
+  options: PullMemoryItemsPageOptions = {}
+): Promise<PullMemoryItemsPageResult> {
+  const supabase = requireClient(env)
+  const pageLimit = Math.min(
+    Math.max(1, Math.floor(options.limit ?? MEMORY_SYNC_PAGE_SIZE)),
+    MEMORY_SYNC_PAGE_SIZE
+  )
+  const bounds = {
+    ...(options.cursor ? { cursor: options.cursor } : {}),
+    ...(!options.cursor && options.since ? { since: options.since } : {})
+  }
+
+  const rowsPlus = await fetchMemoryItemRowsByCursor(supabase, ownerId, pageLimit + 1, bounds)
+  const hasMore = rowsPlus.length > pageLimit
+  const pageRows = hasMore ? rowsPlus.slice(0, pageLimit) : rowsPlus
+
+  if (pageRows.length === 0) {
+    const remaining = await countMemoryItemsForPull(supabase, ownerId, bounds)
+    if (remaining > 0) {
+      logErrorMessage('[MemorySync] pull 空页与 count 不一致', {
+        ownerId,
+        remaining,
+        since: bounds.since ?? null,
+        cursor: bounds.cursor ?? null
+      })
+      throw new Error('memory_pull_count_mismatch')
+    }
+    return { items: [], droppedCount: 0, nextCursor: null, hasMore: false }
+  }
+
+  const mapped = mapRowsToMemoryItems(pageRows, ownerId)
+  const lastRow = pageRows[pageRows.length - 1]!
+  const nextCursor: MemoryPullCursor | null = hasMore
+    ? { updatedAt: toIsoDateTime(lastRow.updated_at), id: lastRow.id }
+    : null
+
+  return {
+    items: mapped.items,
+    droppedCount: mapped.droppedCount,
+    nextCursor,
+    hasMore
+  }
+}
+
+/**
+ * 内部拉全（MCP 扫描等）：range 分页 + count 校验。
+ * 同步对外 pull 勿用此函数（改走 pullMemoryItemsPage）。
  */
 export async function pullMemoryItems(
   env: Env,
@@ -237,9 +359,11 @@ export async function pullMemoryItems(
   const onOverflow = options.onOverflow ?? 'error'
   const since = options.since
 
-  const matchedCount = await countMemoryItemsForPull(supabase, ownerId, since)
+  const matchedCount = await countMemoryItemsForPull(supabase, ownerId, {
+    ...(since ? { since } : {})
+  })
   if (matchedCount > limit && onOverflow === 'error') {
-    info('[MemorySync] pull 超压力点边界', {
+    info('[MemorySync] pull 超扫描软顶', {
       ownerId,
       matchedCount,
       limit,
@@ -256,7 +380,7 @@ export async function pullMemoryItems(
   const rows: MemoryItemRow[] = []
   for (let from = 0; from < targetCount; from += MEMORY_SYNC_PAGE_SIZE) {
     const to = Math.min(from + MEMORY_SYNC_PAGE_SIZE, targetCount) - 1
-    const page = await fetchMemoryItemRowsPage(supabase, ownerId, from, to, since)
+    const page = await fetchMemoryItemRowsPageRange(supabase, ownerId, from, to, since)
     rows.push(...page)
   }
 

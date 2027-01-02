@@ -137,13 +137,27 @@ export const MEMORY_SYNC_BATCH_MAX = 2000 as const
 export const MEMORY_SYNC_IN_FILTER_BATCH_SIZE = 200 as const
 
 /**
- * 云同步 pull 压力点边界（摘录+书签设计压力档）。
- * 超过此数 → 显式 `memory_pull_limit_exceeded`，禁止静默截断。
- */
-export const MEMORY_SYNC_PULL_MAX = 20000 as const
-
-/**
  * 单页拉取条数：与本地 `supabase/config.toml` `max_rows` 对齐。
- * PostgREST 单响应硬顶；客户端必须按此分页拉全。
+ * PostgREST 单响应硬顶；客户端必须按 (updated_at,id) 游标分页拉全。
  */
 export const MEMORY_SYNC_PAGE_SIZE = 1000 as const
+
+/**
+ * 单次 HTTP pull 响应条数安全阀（= PAGE_SIZE）。
+ * 总量由客户端游标拉全，不再按全库条数拒绝。
+ * 历史曾作全量压力点边界（20000 → `memory_pull_limit_exceeded`），该语义已退役。
+ */
+export const MEMORY_SYNC_PULL_MAX = MEMORY_SYNC_PAGE_SIZE
+
+/**
+ * `POST /replace` 入站单次 body 上限（与历史压力档对齐；≠ pull 分页）。
+ */
+export const MEMORY_SYNC_REPLACE_MAX = 20000 as const
+
+/** pull 游标：按 (updated_at ASC, id ASC) 排他下界。 */
+export const MemoryPullCursorSchema = z.object({
+  updatedAt: z.string().datetime(),
+  id: z.string().uuid()
+})
+
+export type MemoryPullCursor = z.infer<typeof MemoryPullCursorSchema>

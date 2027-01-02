@@ -25,12 +25,18 @@ export type EmptyVaultSyncSurface = {
 
 /**
  * 空库云同步分流：拉取中 > 失败 > 无覆盖（不猜「未开同步」）。
+ * 仅冷启动空库走分流；本会话曾非空后删空 → allowCloudSyncSurface=false，回落默认空态。
  */
 export function resolveEmptyVaultSyncSurface(input: {
   vaultEmpty: boolean
   runtimeKnown: boolean
   runtime: SyncRuntime | null
   nowMs: number
+  /**
+   * 是否允许云拉回分流。缺省 true（冷启动空库）。
+   * 本会话内曾有条目后变空 → false，显示正常空状态，不走失败/拉取中面。
+   */
+  allowCloudSyncSurface?: boolean
 }): EmptyVaultSyncSurface {
   const statusView = resolveSyncStatusView({
     runtimeKnown: input.runtimeKnown,
@@ -43,6 +49,10 @@ export function resolveEmptyVaultSyncSurface(input: {
   })
 
   if (!input.vaultEmpty) {
+    return { kind: 'none', statusView, progress }
+  }
+
+  if (input.allowCloudSyncSurface === false) {
     return { kind: 'none', statusView, progress }
   }
 

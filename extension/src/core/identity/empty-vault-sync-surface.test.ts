@@ -74,4 +74,15 @@ describe('resolveEmptyVaultSyncSurface', () => {
     })
     expect(surface.kind).toBe('none')
   })
+
+  it('本会话曾非空后删空 → 即使 error 也不走云拉回失败面', () => {
+    const surface = resolveEmptyVaultSyncSurface({
+      vaultEmpty: true,
+      runtimeKnown: true,
+      runtime: { state: 'error', lastErrorCode: 'SYNC_PULL_FAILED' },
+      nowMs: Date.now(),
+      allowCloudSyncSurface: false
+    })
+    expect(surface.kind).toBe('none')
+  })
 })

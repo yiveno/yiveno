@@ -2,6 +2,7 @@
  * Worker Cloud Memory 同步 HTTP 客户端（仅 Background 调用）。
  */
 
+import type { MemoryPullCursor } from '@/core/identity/sync-prefs'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   reportLinkFailure,
@@ -219,25 +220,41 @@ export async function fetchRemoteSyncStatus(accessToken: string): Promise<SyncSt
   }
 }
 
-/** 拉取云端（可带 since 做增量）。服务端 droppedCount>0 → 抛错 fail-closed，禁止后续 replace/push。 */
-export async function pullRemoteMemoryItems(
+/** 单页 pull 响应（与 Worker 游标协议对齐）。 */
+export type PullRemoteMemoryPageResult = {
+  items: MemoryItem[]
+  nextCursor: MemoryPullCursor | null
+  hasMore: boolean
+}
+
+/**
+ * 拉取云端单页（since / cursor）。
+ * 服务端 droppedCount>0 → 抛错 fail-closed；条数与 count 不一致由 Worker 抛错透传。
+ */
+export async function pullRemoteMemoryItemsPage(
   accessToken: string,
-  options: { since?: string } = {}
-): Promise<MemoryItem[]> {
-  const startedAt = flowStart('MemorySync', 'pull 云端', {
-    since: options.since ?? null
+  options: { since?: string; cursor?: MemoryPullCursor } = {}
+): Promise<PullRemoteMemoryPageResult> {
+  const startedAt = flowStart('MemorySync', 'pull 云端页', {
+    since: options.since ?? null,
+    cursor: options.cursor ?? null
   })
   try {
-    const data = await memorySyncFetch<{ items: MemoryItem[]; droppedCount?: number }>(
-      '/pull',
-      accessToken,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          ...(options.since ? { since: options.since } : {})
-        })
-      }
-    )
+    const data = await memorySyncFetch<{
+      items: MemoryItem[]
+      droppedCount?: number
+      nextCursor?: MemoryPullCursor | null
+      hasMore?: boolean
+    }>('/pull', accessToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(options.cursor
+          ? { cursor: options.cursor }
+          : options.since
+            ? { since: options.since }
+            : {})
+      })
+    })
     const droppedCount =
       typeof data.droppedCount === 'number' && Number.isFinite(data.droppedCount)
         ? Math.max(0, Math.floor(data.droppedCount))
@@ -245,19 +262,80 @@ export async function pullRemoteMemoryItems(
     if (droppedCount > 0) {
       throw new Error(`pull_row_dropped:${droppedCount}`)
     }
-    flowOk('MemorySync', 'pull 云端', startedAt, {
+    const hasMore = data.hasMore === true
+    const nextCursor =
+      hasMore &&
+      data.nextCursor &&
+      typeof data.nextCursor.updatedAt === 'string' &&
+      typeof data.nextCursor.id === 'string'
+        ? data.nextCursor
+        : null
+    if (hasMore && !nextCursor) {
+      throw new Error('pull_missing_next_cursor')
+    }
+    flowOk('MemorySync', 'pull 云端页', startedAt, {
       count: data.items.length,
+      hasMore,
       droppedCount: 0
     })
     if (import.meta.env.DEV) {
       reportLinkSuccess('sync-pull')
     }
-    return data.items
+    return {
+      items: data.items,
+      nextCursor,
+      hasMore
+    }
   } catch (error) {
-    flowFail('MemorySync', 'pull 云端', startedAt, error)
+    flowFail('MemorySync', 'pull 云端页', startedAt, error)
     if (import.meta.env.DEV) {
       reportLinkFailure('sync-pull', error)
     }
+    throw error
+  }
+}
+
+/**
+ * 拉取云端（可带 since / 续拉 cursor）；内部循环至 hasMore=false。
+ * merge/replace/flush 等整包路径用；增量同步优先逐页 merge（见 runIncrementalMemorySync）。
+ */
+export async function pullRemoteMemoryItems(
+  accessToken: string,
+  options: { since?: string; cursor?: MemoryPullCursor } = {}
+): Promise<MemoryItem[]> {
+  const startedAt = flowStart('MemorySync', 'pull 云端', {
+    since: options.since ?? null,
+    cursor: options.cursor ?? null
+  })
+  try {
+    const all: MemoryItem[] = []
+    let cursor = options.cursor
+    let since = cursor ? undefined : options.since
+    let guard = 0
+    for (;;) {
+      const page = await pullRemoteMemoryItemsPage(accessToken, {
+        ...(cursor ? { cursor } : {}),
+        ...(!cursor && since ? { since } : {})
+      })
+      all.push(...page.items)
+      if (!page.hasMore || !page.nextCursor) {
+        break
+      }
+      cursor = page.nextCursor
+      since = undefined
+      guard += 1
+      if (guard > 100_000) {
+        throw new Error('pull_page_guard_exceeded')
+      }
+    }
+    flowOk('MemorySync', 'pull 云端', startedAt, {
+      count: all.length,
+      pages: guard + 1,
+      droppedCount: 0
+    })
+    return all
+  } catch (error) {
+    flowFail('MemorySync', 'pull 云端', startedAt, error)
     throw error
   }
 }

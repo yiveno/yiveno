@@ -11,10 +11,23 @@ import {
  * 云同步偏好。
  * 默认 enabled=false：登录 ≠ 自动上传。
  */
+/** pull 游标：与 Worker MemoryPullCursor 同构（ASC 排他下界）。 */
+export const MemoryPullCursorSchema = z.object({
+  updatedAt: z.string().datetime(),
+  id: z.string().uuid()
+})
+
+export type MemoryPullCursor = z.infer<typeof MemoryPullCursorSchema>
+
 export const SyncPrefsSchema = z.object({
   /** 是否开启云同步；缺省由 createDefaultSyncPrefs 补 false（登录 ≠ 自动上传） */
   enabled: z.boolean(),
   lastPulledAt: z.string().datetime().optional(),
+  /**
+   * 多页 pull 未完成时的续拉游标；完成拉全后物理移除。
+   * 中途失败保留 → 下次从游标续拉，不重拉已 merge 页。
+   */
+  lastPullCursor: MemoryPullCursorSchema.optional(),
   lastPushedAt: z.string().datetime().optional(),
   /**
    * asset 通道独立水位（ADR-033）；缺失 = 从未对齐。

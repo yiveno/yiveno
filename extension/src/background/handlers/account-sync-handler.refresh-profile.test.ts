@@ -55,6 +55,7 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: vi.fn(),
   pullRemoteMemoryItems: vi.fn(),
+  pullRemoteMemoryItemsPage: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
   replaceRemoteWithLocalItems: vi.fn()
 }))
 

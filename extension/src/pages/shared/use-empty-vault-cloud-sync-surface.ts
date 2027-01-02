@@ -3,7 +3,7 @@
  * Side Panel / Vault 复用 resolveEmptyVaultSyncSurface（仅拉取中 / 失败实证面）。
  */
 
-import { computed, onMounted, onUnmounted, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef, type Ref } from 'vue'
 
 import {
   resolveEmptyVaultSyncSurface,
@@ -33,10 +33,22 @@ export function useEmptyVaultCloudSyncSurface(input: {
   const syncRuntimeKnown = ref(false)
   const syncRuntimeStaleTick = ref(0)
   const cloudPullRetryBusy = ref(false)
+  /** 本会话曾见非空 → 之后删空不走云拉回分流（仅冷启动空库走）。 */
+  const sessionSawNonEmpty = ref(false)
   let stopWatchRuntime: (() => void) | null = null
   let staleTickTimer: ReturnType<typeof setInterval> | null = null
   /** 上一拍是否 running；用于检测「离开 running」。 */
   let wasSyncRunning = false
+
+  watch(
+    () => input.vaultEmpty.value,
+    empty => {
+      if (!empty) {
+        sessionSawNonEmpty.value = true
+      }
+    },
+    { immediate: true }
+  )
 
   function noteSyncRuntimeTransition(runtime: SyncRuntime | null): void {
     const nowRunning = runtime?.state === 'running'
@@ -77,7 +89,8 @@ export function useEmptyVaultCloudSyncSurface(input: {
       vaultEmpty: input.vaultEmpty.value,
       runtimeKnown: syncRuntimeKnown.value,
       runtime: syncRuntime.value,
-      nowMs: Date.now()
+      nowMs: Date.now(),
+      allowCloudSyncSurface: !sessionSawNonEmpty.value
     })
   })
 

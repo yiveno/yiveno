@@ -98,6 +98,7 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   deleteRemoteCloudMemory: deleteRemoteCloudMemoryMock,
   fetchRemoteSyncStatus: vi.fn(),
   pullRemoteMemoryItems: vi.fn(),
+  pullRemoteMemoryItemsPage: vi.fn(async () => ({ items: [], nextCursor: null, hasMore: false })),
   pushRemoteMemoryItems: vi.fn(),
   replaceRemoteWithLocalItems: vi.fn()
 }))

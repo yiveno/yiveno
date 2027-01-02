@@ -37,9 +37,10 @@ import { kickMediaUploadQueue } from '@/application/sync/media-upload-queue'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
+import type { MemoryPullCursor } from '@/core/identity/sync-prefs'
 import {
   fetchRemoteSyncStatus,
-  pullRemoteMemoryItems
+  pullRemoteMemoryItemsPage
 } from '@/infrastructure/messaging/memory-sync-api-client'
 import {
   isPushAuthLinkageFailure,
@@ -138,10 +139,11 @@ export async function runIncrementalMemorySync(generation: {
     })
     const skipAssetDueToRemapBlock = incrementalRemap.preferenceMergeBlocked
 
-    const since = syncPrefs.lastPulledAt
+    const sinceAnchor = syncPrefs.lastPulledAt
+    let pullCursor: MemoryPullCursor | undefined = syncPrefs.lastPullCursor
     // pull 开段 counted：全量用 status.remoteCount（含 0=确认空段）；增量 since 分母不可知 → null 短暂 unknown
     let pullKnownTotal: number | null = null
-    if (!since) {
+    if (!sinceAnchor && !pullCursor) {
       try {
         const remoteStatusBefore = await fetchRemoteSyncStatus(token.accessToken)
         // 0 亦为已知：走空段开段（不挂阶段名）；>0 立刻 0/total 出条
@@ -162,12 +164,87 @@ export async function runIncrementalMemorySync(generation: {
     }
 
     // I3：pull 瞬时失败可放行 push；确定性 401/403 整轮停
-    let remoteRaw: MemoryItem[] = []
+    // 游标分页：逐页 merge 写 IDB 并落 lastPullCursor；中途失败下次续拉
+    const remoteItems: MemoryItem[] = []
+    let changedLocallyCount = 0
     let pullTransientError: unknown = null
+    let pullCompleted = false
     try {
-      remoteRaw = await pullRemoteMemoryItems(token.accessToken, {
-        ...(since ? { since } : {})
-      })
+      let pageGuard = 0
+      for (;;) {
+        const page = await pullRemoteMemoryItemsPage(token.accessToken, {
+          ...(pullCursor ? { cursor: pullCursor } : {}),
+          ...(!pullCursor && sinceAnchor ? { since: sinceAnchor } : {})
+        })
+        const pageParsed = parseCloudItems(page.items)
+        if (page.items.length > 0 && pageParsed.length < page.items.length) {
+          flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_parse_dropped'))
+          return {
+            ok: false,
+            errorCode: 'SYNC_INCREMENTAL_FAILED',
+            error: `pull_parse_dropped:${page.items.length - pageParsed.length}`
+          }
+        }
+        const pageRemote = filterCloudSyncableMemoryItems(pageParsed)
+        remoteItems.push(...pageRemote)
+
+        if (pageRemote.length > 0) {
+          const localSlice = await loadLocalItemsForIncrementalSync({
+            accountId: binding.accountId,
+            lastPushedAt: syncPrefs.lastPushedAt,
+            remoteItems: pageRemote
+          })
+          const pageMerged = mergeMemoryItemsByUpdatedAt(localSlice, pageRemote, binding.accountId)
+          const localById = new Map(localSlice.map(item => [item.id, item]))
+          const changedLocally = pageMerged.filter(item => {
+            const prev = localById.get(item.id)
+            return !prev || prev.updatedAt !== item.updatedAt || prev.deletedAt !== item.deletedAt
+          })
+          if (
+            !(await isMemorySyncGenerationValid(
+              generation.accountIdAtStart,
+              generation.epochAtStart
+            ))
+          ) {
+            logger.info('MemorySync', '增量写回前代际失效，丢弃', {
+              resource: 'incremental_sync_idb_and_prefs',
+              accountIdAtStart: generation.accountIdAtStart,
+              epochAtStart: generation.epochAtStart
+            })
+            return {
+              ok: false,
+              errorCode: 'SYNC_INCREMENTAL_FAILED',
+              error: 'generation_invalidated'
+            }
+          }
+          if (changedLocally.length > 0) {
+            changedLocallyCount += changedLocally.length
+            await memoryItemRepository.putMany(scrubMemoryItemsForPersist(changedLocally))
+            void bumpMemoryVaultRevision().catch(error => {
+              logger.warn('MemorySync', '库修订信号更新失败', error)
+            })
+            scheduleEmbeddingMaintenanceAfterCloudPull(changedLocally.length)
+          }
+        }
+
+        if (page.hasMore && page.nextCursor) {
+          await patchSyncPrefs({ lastPullCursor: page.nextCursor })
+          pullCursor = page.nextCursor
+          if (pullKnownTotal != null && pullKnownTotal > 0) {
+            await reportCountedSegmentCheckpoint('pull', remoteItems.length, pullKnownTotal)
+          } else if (remoteItems.length > 0) {
+            await reportCountedSegmentCheckpoint('pull', remoteItems.length, remoteItems.length)
+          }
+        } else {
+          pullCompleted = true
+          break
+        }
+
+        pageGuard += 1
+        if (pageGuard > 100_000) {
+          throw new Error('pull_page_guard_exceeded')
+        }
+      }
     } catch (pullError) {
       if (isPullDeterministicStopFailure(pullError)) {
         throw pullError
@@ -175,22 +252,21 @@ export async function runIncrementalMemorySync(generation: {
       if (isPullTransientFailure(pullError)) {
         pullTransientError = pullError
         logger.warn('MemorySync', '增量 pull 瞬时失败，继续独立 push', pullError)
-        remoteRaw = []
       } else {
         // 拿不准的类：整轮停，不自行放行 push
         throw pullError
       }
     }
 
-    const remoteParsed = pullTransientError ? [] : parseCloudItems(remoteRaw)
-
-    // 全量 pull：status 有数但 Zod 解析为空 → 中止（防再演 454→5）；类型策略过滤不算解析失败
+    // 全量 pull：status 有数但 Zod 解析为空 → 中止（防再演 454→5）；续拉中途页不算
     if (
       !pullTransientError &&
-      !since &&
+      pullCompleted &&
+      !sinceAnchor &&
+      !syncPrefs.lastPullCursor &&
       pullKnownTotal != null &&
       pullKnownTotal > 0 &&
-      remoteParsed.length === 0
+      remoteItems.length === 0
     ) {
       flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_empty_mismatch'))
       return {
@@ -199,9 +275,15 @@ export async function runIncrementalMemorySync(generation: {
         error: 'pull_empty_mismatch'
       }
     }
-    if (!pullTransientError && !since && pullKnownTotal == null) {
+    if (
+      !pullTransientError &&
+      pullCompleted &&
+      !sinceAnchor &&
+      !syncPrefs.lastPullCursor &&
+      pullKnownTotal == null
+    ) {
       const remoteStatus = await fetchRemoteSyncStatus(token.accessToken)
-      if (remoteStatus.remoteCount > 0 && remoteParsed.length === 0) {
+      if (remoteStatus.remoteCount > 0 && remoteItems.length === 0) {
         flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_empty_mismatch'))
         return {
           ok: false,
@@ -210,71 +292,24 @@ export async function runIncrementalMemorySync(generation: {
         }
       }
     }
-    if (!pullTransientError && remoteRaw.length > 0 && remoteParsed.length < remoteRaw.length) {
-      flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, new Error('pull_parse_dropped'))
-      return {
-        ok: false,
-        errorCode: 'SYNC_INCREMENTAL_FAILED',
-        error: `pull_parse_dropped:${remoteRaw.length - remoteParsed.length}`
-      }
-    }
 
-    const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
-
-    // 本机：有 push 水位则 by_owner_updated 增量；无水位全量。再补齐远程命中但未入增量窗的本机行。
+    // push 选批：本机水位窗 + 本轮拉回命中行
     const localBefore = await loadLocalItemsForIncrementalSync({
       accountId: binding.accountId,
       lastPushedAt: syncPrefs.lastPushedAt,
       remoteItems
     })
-
-    const merged = pullTransientError
-      ? localBefore
-      : mergeMemoryItemsByUpdatedAt(localBefore, remoteItems, binding.accountId)
-    // 增量：只写回相对本机有变化的条目（含软删）
-    const localById = new Map(localBefore.map(item => [item.id, item]))
-    const changedLocally = pullTransientError
-      ? []
-      : merged.filter(item => {
-          const prev = localById.get(item.id)
-          return !prev || prev.updatedAt !== item.updatedAt || prev.deletedAt !== item.deletedAt
-        })
-    // IDB / 水位写回前复查代际/绑定：换号或退出后旧结果不得落盘
-    if (
-      !(await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
-    ) {
-      logger.info('MemorySync', '增量写回前代际失效，丢弃', {
-        resource: 'incremental_sync_idb_and_prefs',
-        accountIdAtStart: generation.accountIdAtStart,
-        epochAtStart: generation.epochAtStart
-      })
-      return {
-        ok: false,
-        errorCode: 'SYNC_INCREMENTAL_FAILED',
-        error: 'generation_invalidated'
-      }
-    }
-
-    if (changedLocally.length > 0) {
-      await memoryItemRepository.putMany(scrubMemoryItemsForPersist(changedLocally))
-      // 增量 pull 写回本机后 bump，可见壳重探
-      void bumpMemoryVaultRevision().catch(error => {
-        logger.warn('MemorySync', '库修订信号更新失败', error)
-      })
-      // 云端条目无向量；写回后无感维护补缺（异模型/缺版本亦纳入扫描）
-      scheduleEmbeddingMaintenanceAfterCloudPull(changedLocally.length)
-    }
+    const merged = mergeMemoryItemsByUpdatedAt(localBefore, remoteItems, binding.accountId)
 
     if (!pullTransientError) {
       await runMediaRefPullRound(binding.accountId)
     }
 
     // pull 写回检查点：本阶段原始计数（禁止合成 1/1）
-    if (!pullTransientError) {
+    if (!pullTransientError && pullCompleted) {
       if (pullKnownTotal != null && pullKnownTotal > 0) {
         await reportCountedSegmentCheckpoint('pull', remoteItems.length, pullKnownTotal)
       } else if (remoteItems.length > 0) {
-        // 事先未知：完成后用真实条数记满本段
         await reportCountedSegmentCheckpoint('pull', remoteItems.length, remoteItems.length)
       }
     }
@@ -331,15 +366,16 @@ export async function runIncrementalMemorySync(generation: {
     }
 
     const now = new Date().toISOString()
-    // pull 失败：水位保持原样（缺失则仍缺失，禁止墙钟兜底）
-    const nextPulledAt = pullTransientError
-      ? syncPrefs.lastPulledAt
-      : remoteItems.length > 0
-        ? remoteItems.reduce(
-            (max, item) => (item.updatedAt > max ? item.updatedAt : max),
-            remoteItems[0]!.updatedAt
-          )
-        : (since ?? syncPrefs.lastPulledAt)
+    // pull 失败 / 未拉完：水位保持原样（续拉靠 lastPullCursor）；完成才推进
+    const nextPulledAt =
+      pullTransientError || !pullCompleted
+        ? syncPrefs.lastPulledAt
+        : remoteItems.length > 0
+          ? remoteItems.reduce(
+              (max, item) => (item.updatedAt > max ? item.updatedAt : max),
+              remoteItems[0]!.updatedAt
+            )
+          : (sinceAnchor ?? syncPrefs.lastPulledAt)
     // 只按 toPush 升序连续成功前缀推进；零成功且无旧水位 → undefined
     const nextPushedAt = computeNextPushedAtFromContinuousPrefix({
       toPushOrdered: toPush,
@@ -371,16 +407,19 @@ export async function runIncrementalMemorySync(generation: {
       now
     )
 
+    // 再读 prefs：保留逐页 patch 的 lastPullCursor，避免用开场快照盖掉续拉进度
+    const prefsAfterPull = await getSyncPrefs()
+
     if (pushTransientCause) {
       // 先落已成功水位 + 死信，再持久化退避（SW 重启仍尊重）
       const backoff = buildNextPushBackoff({
-        previous: syncPrefs.pushBackoff,
+        previous: prefsAfterPull.pushBackoff,
         nowMs: Date.now(),
         lastErrorCode:
           pushTransientCause instanceof Error ? pushTransientCause.message : 'push_transient'
       })
       const afterPartial: SyncPrefs = {
-        ...syncPrefs,
+        ...prefsAfterPull,
         pushBackoff: backoff
       }
       if (nextPulledAt) {
@@ -397,6 +436,9 @@ export async function runIncrementalMemorySync(generation: {
         afterPartial.pushDeadLetters = nextDeadLetters
       } else {
         delete afterPartial.pushDeadLetters
+      }
+      if (pullCompleted && !pullTransientError) {
+        delete afterPartial.lastPullCursor
       }
       await setSyncPrefs(SyncPrefsSchema.parse(afterPartial))
       flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, pushTransientCause)
@@ -418,12 +460,13 @@ export async function runIncrementalMemorySync(generation: {
     }
 
     await persistSyncPrefsAfterPush({
-      base: syncPrefs,
+      base: prefsAfterPull,
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt,
       pushDeadLetters: nextDeadLetters,
       // 退避跳过 push 时不得清退避；仅本轮真正 push 成功才清
-      clearBackoff: !skipPushDueToBackoff
+      clearBackoff: !skipPushDueToBackoff,
+      clearLastPullCursor: pullCompleted && !pullTransientError
     })
 
     // 摘录增量成功后串行跑偏好 asset；本轮单次、失败不回滚摘录水位，但须以部分失败落定（禁止冒充全成功）
@@ -467,12 +510,12 @@ export async function runIncrementalMemorySync(generation: {
 
     flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
       pulled: remoteItems.length,
-      changedLocally: changedLocally.length,
+      changedLocally: changedLocallyCount,
       pushed: pushResult.written,
       isolated: pushResult.isolated.length,
       // 增量工作集（水位邻域 + 远程点查补齐后的 LWW 并集），非全库
       incrementalWorkingSetSize: merged.length,
-      since: since ?? null,
+      since: sinceAnchor ?? null,
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt,
       pullTransient: Boolean(pullTransientError),
