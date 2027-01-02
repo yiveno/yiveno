@@ -22,11 +22,8 @@ const labels = computed<ImportUnboxRitualLabels>(() => ({
   titleAnimating: t('import_unbox_title_animating'),
   titleAnimatingWithFails: t('import_unbox_title_animating_with_fails'),
   titleSettled: t('import_unbox_title_settled'),
-  titleUndone: t('import_unbox_title_undone'),
   skip: t('import_unbox_skip'),
-  statusUndone: t('import_unbox_status_undone'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
-  undoneCount: count => t('import_unbox_undone_count', [count]),
   failedBoth: (total, dup, unrec) => t('import_unbox_result_failed_both', [total, dup, unrec]),
   failedDupOnly: (total, dup) => t('import_unbox_result_failed_dup_only', [total, dup]),
   failedUnrecOnly: (total, unrec) => t('import_unbox_result_failed_unrec_only', [total, unrec]),
@@ -35,8 +32,7 @@ const labels = computed<ImportUnboxRitualLabels>(() => ({
   notesCount: count => t('import_unbox_notes_count', [count]),
   failTagAria: t('import_unbox_fail_tag_aria'),
   failDrawerTitle: t('import_unbox_fail_drawer_title'),
-  failDrawerClose: t('import_unbox_fail_drawer_close'),
-  undo: t('import_unbox_undo')
+  failDrawerClose: t('import_unbox_fail_drawer_close')
 }))
 
 const visible = computed(() => state.value.open)
@@ -61,7 +57,6 @@ const visible = computed(() => state.value.open)
       :failures="state.failures"
       :notes-count="state.notesCount"
       :labels="labels"
-      :show-undo="state.showUndo"
     />
   </AppModal>
 </template>

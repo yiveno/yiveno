@@ -5078,7 +5078,7 @@
     "message": "Turn on Auto-add Chrome bookmarks in Yiveno Settings so new bookmarks show up here."
   },
   "import_done_cancelled": {
-    "message": "Import cancelled. Kept $COUNT$ saved item(s) (you can undo the batch).",
+    "message": "Import cancelled. Kept $COUNT$ saved item(s).",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5405,9 +5405,6 @@
   "import_unbox_status_cancelled": {
     "message": "Cancelled"
   },
-  "import_unbox_status_undone": {
-    "message": "Undone"
-  },
   "import_unbox_title_animating": {
     "message": "Unboxing and shelving"
   },
@@ -5419,54 +5416,6 @@
   },
   "import_unbox_title_cancelled": {
     "message": "Import cancelled"
-  },
-  "import_unbox_title_undone": {
-    "message": "Import batch undone"
-  },
-  "import_unbox_undo": {
-    "message": "Undo batch"
-  },
-  "import_unbox_undone_count": {
-    "message": "Undid $COUNT$",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
-  "import_undo": {
-    "message": "Undo this import"
-  },
-  "import_undo_failed": {
-    "message": "Undo didn’t finish—nothing was removed."
-  },
-  "import_undo_owner_mismatch": {
-    "message": "This import belongs to another account on this device—it can’t be undone here."
-  },
-  "import_undo_progress": {
-    "message": "Undoing $DONE$ of $TOTAL$",
-    "placeholders": {
-      "DONE": {
-        "content": "$1"
-      },
-      "TOTAL": {
-        "content": "$2"
-      }
-    }
-  },
-  "import_undo_progress_aria": {
-    "message": "Undo import progress"
-  },
-  "import_undo_result": {
-    "message": "Removed $DELETED$; kept $RETAINED$ you edited",
-    "placeholders": {
-      "DELETED": {
-        "content": "$1"
-      },
-      "RETAINED": {
-        "content": "$2"
-      }
-    }
   },
   "manual_excerpt_open_aria": {
     "message": "Save a piece of text"

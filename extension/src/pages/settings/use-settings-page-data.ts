@@ -241,8 +241,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
           importedCount: result.restoredItems,
           failedCount: skipped,
           failures: skipped > 0 ? [{ path: file.name, reason: `skipped:${skipped}` }] : [],
-          notesCount: result.restoredNotes,
-          showUndo: false
+          notesCount: result.restoredNotes
         })
         const sidecarCorrupt = result.unresolvedImageRefs.some(
           imageRef =>
@@ -276,8 +275,7 @@ export function useSettingsPageData(deps: UseSettingsPageDataDeps): UseSettingsP
         importedCount: response.restoredItems,
         failedCount: skipped,
         failures: skipped > 0 ? [{ path: file.name, reason: `skipped:${skipped}` }] : [],
-        notesCount: response.restoredNotes,
-        showUndo: false
+        notesCount: response.restoredNotes
       })
       pendingRestoreFile.value = null
       await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])

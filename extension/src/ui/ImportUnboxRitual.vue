@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
  * Vault 导入完成态：拆箱上架仪式（弹窗内原地变舞台，不出新表面）。
- * 结果先行：计数 / 失败入口 / 撤销从 t=0 可点；撤销倒放与落库并行；失败中止不假装退回。
- * RM 上架/撤销均直达终态；运动仅 transform / opacity。
+ * 结果先行：计数 / 失败入口从 t=0 可点；RM 直达终态；运动仅 transform / opacity。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -19,20 +18,15 @@ import {
   type ImportUnboxFailureItem,
   type ImportUnboxRitualLabels
 } from '@/ui/import-unbox-ritual-meta'
-import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/icons/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import {
   applyImportUnboxImportingStatic,
   applyImportUnboxPreviewSealed,
   applyImportUnboxSettledVisual,
-  applyImportUnboxUndoneBox,
   buildImportUnboxBookshelfCubbies,
   playImportUnboxImportingLoop,
   playImportUnboxSequence,
-  playImportUnboxUndoRetract,
-  setImportUnboxFailedStack,
-  setImportUnboxShelfCards,
   type ImportUnboxPlayHost,
   type ImportUnboxRitualVisualState
 } from '@/ui/import-unbox-ritual-play'
@@ -53,12 +47,6 @@ const props = withDefaults(
     labels: ImportUnboxRitualLabels
     /** 结果态是否为中途取消导入 */
     cancelled?: boolean
-    /** 宿主撤销落库成功后 true（动画可已在途或已封箱） */
-    undone?: boolean
-    /** 宿主撤销失败：停倒放、回完成态，不假装退回 */
-    undoFailed?: boolean
-    /** Settings 恢复无整批撤销语义时 false */
-    showUndo?: boolean
     /** 预览：新增 / 重复 / 无法识别 */
     newCount?: number
     existingCount?: number
@@ -69,9 +57,6 @@ const props = withDefaults(
   {
     act: 'result',
     cancelled: false,
-    undone: false,
-    undoFailed: false,
-    showUndo: true,
     newCount: 0,
     existingCount: 0,
     unrecognizedCount: 0,
@@ -80,7 +65,6 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  undo: []
   toggleFailures: [open: boolean]
 }>()
 
@@ -138,9 +122,6 @@ const boxState = computed<ParcelBoxState>(() => {
       return 'opening'
     case 'settled':
       return 'open'
-    case 'undoing':
-      return 'closing'
-    case 'undone':
     case 'idle':
     default:
       return 'sealed'
@@ -216,31 +197,21 @@ const failFooterLabel = computed(() =>
   )
 )
 
-const isUndoing = computed(() => visualState.value === 'undoing')
-const isUndone = computed(() => visualState.value === 'undone')
-const isCancelled = computed(
-  () => props.act === 'result' && props.cancelled && !isUndone.value && !isUndoing.value
-)
+const isCancelled = computed(() => props.act === 'result' && props.cancelled)
 const showFailFooter = computed(
-  () =>
-    footerFailTotal.value > 0 &&
-    !isImporting.value &&
-    !isUndone.value &&
-    !isUndoing.value &&
-    !!failFooterLabel.value
+  () => footerFailTotal.value > 0 && !isImporting.value && !!failFooterLabel.value
 )
 const isAnimating = computed(() => visualState.value === 'animating')
-/** 标题前状态点：成功绿 / 有失败红 / 进行中·已取消·撤销中性；仅非取消 settled 跟结果 */
+/** 标题前状态点：成功绿 / 有失败红 / 进行中·已取消中性；仅非取消 settled 跟结果 */
 const titleDotTone = computed<'ok' | 'fail' | 'neutral'>(() => {
   if (visualState.value !== 'settled' || isCancelled.value) return 'neutral'
   return footerFailTotal.value > 0 ? 'fail' : 'ok'
 })
-/** 上架或倒放进行中均可跳过（导入落库进行中不可跳过，走取消导入） */
-const showSkip = computed(() => isAnimating.value || isUndoing.value)
+/** 上架动画进行中可跳过（导入落库进行中不可跳过，走取消导入） */
+const showSkip = computed(() => isAnimating.value)
 const activeTitle = computed(() => {
   if (isPreview.value) return props.labels.titlePreview
   if (isImporting.value) return props.labels.titleAnimating
-  if (isUndone.value || isUndoing.value) return props.labels.titleUndone
   if (isCancelled.value) return props.labels.titleCancelled ?? props.labels.titleSettled
   if (isAnimating.value) {
     return props.failedCount > 0
@@ -251,20 +222,14 @@ const activeTitle = computed(() => {
   return props.labels.titleSettled
 })
 
-/** 底栏成功行：预览用新增数；结果用已上架数；撤销另句 */
+/** 底栏成功行：预览用新增数；结果用已上架数 */
 const successCountLabel = computed(() => {
-  if (isUndone.value || isUndoing.value) {
-    return props.labels.undoneCount(String(props.importedCount))
-  }
   if (isPreview.value && props.labels.previewNewCount) {
     return props.labels.previewNewCount(String(props.newCount))
   }
   const n = isPreview.value ? props.newCount : props.importedCount
   return props.labels.shelvedCount(String(n))
 })
-
-const showSuccessFooter = computed(() => !isUndone.value && !isUndoing.value)
-const showUndoneFooter = computed(() => isUndone.value || isUndoing.value)
 
 const notesBtnLabel = computed(() => {
   const fn = props.labels.notesCount
@@ -393,15 +358,6 @@ function startPlay(): void {
     return
   }
 
-  if (props.undone) {
-    visualState.value = 'undone'
-    applyImportUnboxUndoneBox(buildHost())
-    setImportUnboxShelfCards(cubbiesLayerRef.value, false, 0, 0)
-    setImportUnboxFailedStack(buildHost(), false, props.failedCount)
-    syncChrome()
-    return
-  }
-
   if (!interfaceAnimationEnabled() || props.cancelled || prevAct === 'importing') {
     applySettled()
     if (interfaceAnimationEnabled() && !props.cancelled && prevAct === 'importing') {
@@ -423,24 +379,11 @@ function startPlay(): void {
   })
 }
 
-function applyUndoneSealed(): void {
-  visualState.value = 'undone'
-  applyImportUnboxUndoneBox(buildHost())
-  failDrawerOpen.value = false
-  syncChrome()
-}
-
 function handleSkip(): void {
   if (visualState.value === 'animating') {
     clearRuntime()
     runToken += 1
     applySettled()
-    return
-  }
-  if (visualState.value === 'undoing') {
-    clearRuntime()
-    runToken += 1
-    applyUndoneSealed()
   }
 }
 
@@ -457,62 +400,6 @@ function toggleFailDrawer(): void {
   emit('toggleFailures', failDrawerOpen.value)
 }
 
-function handleUndoClick(): void {
-  if (visualState.value === 'undone' || visualState.value === 'undoing') return
-  // 倒放与落库并行：点即开倒放，不等宿主 await
-  startUndoPlay()
-  emit('undo')
-}
-
-function startUndoPlay(): void {
-  clearRuntime()
-  runToken += 1
-  const tok = runToken
-  failDrawerOpen.value = false
-
-  if (!interfaceAnimationEnabled()) {
-    applyUndoneSealed()
-    return
-  }
-
-  visualState.value = 'undoing'
-  syncChrome()
-  const undoSampling = resolveImportUnboxSampling(props.importedCount)
-  playImportUnboxUndoRetract(buildHost(), undoSampling, props.failedCount, () => {
-    if (tok !== runToken) return
-    clearRuntime()
-    applyUndoneSealed()
-  })
-}
-
-/** 撤销落库失败：停半途回完成态货架，不假装封箱退回 */
-function abortUndoOnFailure(): void {
-  if (visualState.value !== 'undoing' && visualState.value !== 'undone') return
-  clearRuntime()
-  runToken += 1
-  failDrawerOpen.value = false
-  applySettled()
-}
-
-watch(
-  () => props.undone,
-  undone => {
-    if (!undone) return
-    // 已在倒放 / 已封箱：不重开；宿主成功仅确认态
-    if (visualState.value === 'undoing' || visualState.value === 'undone') return
-    startUndoPlay()
-  }
-)
-
-watch(
-  () => props.undoFailed,
-  failed => {
-    if (failed) {
-      abortUndoOnFailure()
-    }
-  }
-)
-
 watch(
   () =>
     [
@@ -526,9 +413,6 @@ watch(
       props.unrecognizedCount
     ] as const,
   async () => {
-    if (props.undone || visualState.value === 'undone' || visualState.value === 'undoing') {
-      return
-    }
     await nextTick()
     startPlay()
   },
@@ -569,12 +453,6 @@ onBeforeUnmount(() => {
         >
           {{ labels.skip }}
         </button>
-        <span
-          v-else-if="isUndone"
-          class="import-unbox-ritual__status-pill import-unbox-ritual__status-pill--muted"
-        >
-          {{ labels.statusUndone }}
-        </span>
         <span
           v-else-if="isCancelled && labels.statusCancelled"
           class="import-unbox-ritual__status-pill import-unbox-ritual__status-pill--muted"
@@ -1002,42 +880,33 @@ onBeforeUnmount(() => {
         <div class="import-unbox-ritual__counts">
           <!-- 成功绿 · 失败红；失败为 0 只显成功行 -->
           <span
-            v-if="showUndoneFooter"
-            class="import-unbox-ritual__status import-unbox-ritual__status--undone"
+            class="import-unbox-ritual__status import-unbox-ritual__status--ok"
             data-testid="import-unbox-ritual-count"
           >
             {{ successCountLabel }}
           </span>
-          <template v-else-if="showSuccessFooter">
-            <span
-              class="import-unbox-ritual__status import-unbox-ritual__status--ok"
-              data-testid="import-unbox-ritual-count"
-            >
-              {{ successCountLabel }}
-            </span>
-            <span v-if="showFailFooter" class="import-unbox-ritual__status-sep" aria-hidden="true">
-              ·
-            </span>
-            <button
-              v-if="showFailFooter && canOpenFailDrawer"
-              type="button"
-              class="import-unbox-ritual__fail-summary"
-              data-testid="import-unbox-ritual-fail"
-              :aria-expanded="failDrawerOpen"
-              :aria-label="labels.failTagAria"
-              aria-controls="import-unbox-fail-drawer"
-              @click="toggleFailDrawer"
-            >
-              {{ failFooterLabel }}
-            </button>
-            <span
-              v-else-if="showFailFooter"
-              class="import-unbox-ritual__fail-summary"
-              data-testid="import-unbox-ritual-fail"
-            >
-              {{ failFooterLabel }}
-            </span>
-          </template>
+          <span v-if="showFailFooter" class="import-unbox-ritual__status-sep" aria-hidden="true">
+            ·
+          </span>
+          <button
+            v-if="showFailFooter && canOpenFailDrawer"
+            type="button"
+            class="import-unbox-ritual__fail-summary"
+            data-testid="import-unbox-ritual-fail"
+            :aria-expanded="failDrawerOpen"
+            :aria-label="labels.failTagAria"
+            aria-controls="import-unbox-fail-drawer"
+            @click="toggleFailDrawer"
+          >
+            {{ failFooterLabel }}
+          </button>
+          <span
+            v-else-if="showFailFooter"
+            class="import-unbox-ritual__fail-summary"
+            data-testid="import-unbox-ritual-fail"
+          >
+            {{ failFooterLabel }}
+          </span>
 
           <span
             v-if="showNotesCount && !isPreview"
@@ -1046,22 +915,6 @@ onBeforeUnmount(() => {
           >
             {{ notesBtnLabel }}
           </span>
-        </div>
-
-        <div class="import-unbox-ritual__actions">
-          <AppButton
-            v-if="showUndo && !isPreview && !isImporting && !isUndone && !isUndoing"
-            type="button"
-            variant="outlined"
-            class="import-unbox-ritual__undo-action"
-            data-testid="import-unbox-ritual-undo"
-            :title="labels.undo"
-            :aria-label="labels.undo"
-            @click="handleUndoClick"
-          >
-            <AppIcon name="undo" size="16px" />
-            <span>{{ labels.undo }}</span>
-          </AppButton>
         </div>
       </template>
     </footer>
@@ -1096,7 +949,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .import-unbox-ritual {
-  /* 顶栏 / 底栏同高同字号：各态零跳变；行高对齐撤销 icon 36 */
+  /* 顶栏 / 底栏同高同字号：各态零跳变 */
   --iur-chrome-row: 36px;
   --iur-chrome-pad-y: var(--space-sm);
   --iur-chrome-pad-x: var(--space-md);
@@ -1306,7 +1159,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.02em;
 }
 
-/* 底栏：与顶栏同 token；成功/失败同口径；与撤销 icon 上下居中 */
+/* 底栏：与顶栏同 token；成功/失败同口径 */
 .import-unbox-ritual__footer {
   border-top: 1px solid var(--epr-border);
   background: var(--epr-bg);
@@ -1332,7 +1185,6 @@ onBeforeUnmount(() => {
   color: var(--epr-accent);
 }
 
-.import-unbox-ritual__status--undone,
 .import-unbox-ritual__status--muted {
   color: var(--epr-muted);
   font-weight: 500;
@@ -1362,24 +1214,6 @@ button.import-unbox-ritual__fail-summary {
 
 button.import-unbox-ritual__fail-summary:hover {
   text-decoration: underline;
-}
-
-.import-unbox-ritual__actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-parcel-gap);
-  flex: none;
-  min-height: var(--iur-chrome-row);
-  min-width: var(--iur-chrome-row);
-}
-
-.import-unbox-ritual__undo-action {
-  min-height: var(--iur-chrome-row);
-  height: var(--iur-chrome-row);
-  padding: 0 var(--space-sm);
-  font: var(--iur-chrome-font);
-  white-space: nowrap;
 }
 
 /* 失败明细：浅色警示底（禁黑底）；舞台失败文案不重复） */

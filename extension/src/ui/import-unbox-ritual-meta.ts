@@ -16,17 +16,13 @@ export type ImportUnboxRitualLabels = {
   titleSettled: string
   /** 已取消导入态标题（可选，缺省回退 titleSettled） */
   titleCancelled?: string
-  titleUndone: string
   skip: string
   /** 已取消态右上徽标（可选） */
   statusCancelled?: string
-  statusUndone: string
-  /** 底栏成功：成功上架 N 条（全态同口径；撤销另用 undoneCount） */
+  /** 底栏成功：成功上架 N 条（全态同口径） */
   shelvedCount: (count: string) => string
   /** 预览态底栏可选文案：待导入 N 条（缺省回退 shelvedCount） */
   previewNewCount?: (count: string) => string
-  /** 撤销态：已撤销 N 条 */
-  undoneCount: (count: string) => string
   /** 底栏失败：失败 M 条（重复 X、无法识别 Y）；或仅其一 */
   failedBoth: (total: string, dup: string, unrec: string) => string
   failedDupOnly: (total: string, dup: string) => string
@@ -38,7 +34,6 @@ export type ImportUnboxRitualLabels = {
   failTagAria: string
   failDrawerTitle: string
   failDrawerClose: string
-  undo: string
 }
 
 /** 与 ExportParcelRitual 同源等距纸箱折翼仿射矩阵（拆箱倒序播放） */

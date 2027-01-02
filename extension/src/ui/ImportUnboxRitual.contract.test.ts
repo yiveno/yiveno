@@ -1,5 +1,5 @@
 /**
- * 导入拆箱上架契约：同容器、直达落库、结果先行、无进度条、密度真实、RM 直达、撤销中途。
+ * 导入拆箱上架契约：同容器、预览确认落库、结果先行、密度真实、RM 直达、完成态无撤销入口。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -127,25 +127,33 @@ describe('ImportUnboxRitual 契约', () => {
     )
   })
 
-  it('结果先行：计数 / 失败 / 撤销 t=0 可点不置灰；Settings 可关撤销', () => {
+  it('结果先行：计数 / 失败 t=0 可点；完成态无撤销整批按钮与 UI 入口（undoImportBatch 后端保留）', () => {
     expect(vue).toContain('import-unbox-ritual-count')
-    expect(vue).toContain('import-unbox-ritual-undo')
-    expect(vue).toContain('startUndoPlay()')
-    expect(vue).toContain("emit('undo')")
-    expect(vue).toContain('showUndo')
-    expect(vue).not.toMatch(/import-unbox-ritual-undo[^>]*(?:disabled|:disabled)/)
     expect(vue).toContain('showFailFooter')
     expect(vue).toContain('import-unbox-ritual-fail')
-    expect(settingsHost).toContain(':show-undo="state.showUndo"')
+    expect(vue).not.toContain('import-unbox-ritual-undo')
+    expect(vue).not.toContain('showUndo')
+    expect(vue).not.toContain("emit('undo')")
+    expect(modal).not.toContain('undoLastImport')
+    expect(modal).not.toContain('import_unbox_undo')
+    expect(flow).not.toContain('undoLastImport')
+    expect(play).not.toContain('playImportUnboxUndoRetract')
+    expect(meta).not.toContain('titleUndone')
+    expect(settingsHost).not.toContain('showUndo')
     expect(settingsData).toContain('prepareImportUnboxRitual')
-    expect(settingsData).toContain('showUndo: false')
+    expect(settingsData).not.toContain('showUndo')
     expect(settingsData).not.toMatch(/showToastSuccess\(\s*t\('settings_privacy_restore_done'/)
+    const undoBackend = readFileSync(
+      resolve(import.meta.dirname, '../application/import/import-undo.ts'),
+      'utf8'
+    )
+    expect(undoBackend).toContain('export async function undoImportBatch')
   })
 
   it('完成态去重：标题只留已上架至重点本；无右上已上架胶囊；文案不写全部完成', () => {
     expect(vue).toContain('titleSettled')
     expect(vue).not.toContain('statusShelved')
-    expect(vue).toContain('statusUndone')
+    expect(vue).not.toContain('statusUndone')
     expect(vue).not.toMatch(/role=["']progressbar["']/)
     expect(vue).not.toContain('全部完成')
     expect(vue).not.toContain('all complete')
@@ -153,7 +161,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain('shelvedCount')
   })
 
-  it('密度真实：1 条 1 格；occupiedCubbies；RM 直达；撤销中途', () => {
+  it('密度真实：1 条 1 格；occupiedCubbies；RM 直达', () => {
     expect(meta).toContain('occupiedCubbies')
     expect(meta).toContain('visibleShelfCards')
     expect(meta).toContain('sampledSuccessCards: 16')
@@ -161,29 +169,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(play).toContain('sampling.occupiedCubbies')
     expect(vue).toContain('interfaceAnimationEnabled()')
     expect(vue).toMatch(/!interfaceAnimationEnabled\(\)[\s\S]{0,80}applySettled/)
-    expect(vue).toContain('startUndoPlay')
-    expect(play).toContain('playImportUnboxUndoRetract')
     expect(play).toContain('applyImportUnboxPreviewSealed')
-  })
-
-  it('撤销倒放终态：逆序飞回+盖合+胶带；时长≤上架；封箱终态；失败中止；可跳过/RM', () => {
-    expect(play).toContain('resolveImportUnboxUndoTotalMs')
-    expect(play).toContain('Math.min(sampling.totalMs, 2000)')
-    expect(play).toContain('totalCards - 1 - rev')
-    expect(play).toContain('applyImportUnboxSealedState(host)')
-    expect(play).toMatch(/playImportUnboxUndoRetract\([\s\S]*?sampling: ImportUnboxSampling/)
-    expect(play).toContain("host.queryPart('tape-top')")
-    expect(play).toContain("host.queryPart('flap-fl-out')")
-    expect(vue).toContain("visualState.value = 'undoing'")
-    expect(vue).toContain('applyUndoneSealed')
-    expect(vue).toContain('abortUndoOnFailure')
-    expect(vue).toContain('undoFailed')
-    expect(vue).toContain('showSkip')
-    expect(vue).toMatch(/!interfaceAnimationEnabled\(\)[\s\S]{0,120}applyUndoneSealed/)
-    expect(modal).toContain(':undo-failed="undoFailed"')
-    expect(flow).toContain("undoErrorKey.value = 'import_undo_failed'")
-    expect(flow).toContain('undoFailed.value = true')
-    expect(flow).not.toMatch(/undoPerformed\.value = true\s*\n\s*const result = await deps\.undo/)
   })
 
   it('零 layout 动画；仅 transform/opacity；复用 --epr-* / logo 双图', () => {
@@ -296,7 +282,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(stageStyle!).toContain('aspect-ratio: 480 / 256')
   })
 
-  it('收尾四修：货架无重点本；底栏纯文案+撤销 icon；关闭只留右上 X；失败浅底+原因计数', () => {
+  it('收尾四修：货架无重点本；底栏纯文案无撤销按钮；关闭只留右上 X；失败浅底+原因计数', () => {
     // 1) 货架顶：logo+字标；无数字 / shelfTitle / 重点本名牌
     expect(vue).toContain('data-testid="import-unbox-shelf-brand"')
     expect(vue).toContain('iur-shelf-brand-wordmark')
@@ -311,12 +297,10 @@ describe('ImportUnboxRitual 契约', () => {
     expect(shelfBrand!).not.toContain('shelfTitle')
     expect(shelfBrand!).not.toContain('shelfCounter')
 
-    // 2) 底栏状态纯文案；撤销 outlined AppButton（icon + 文案）+ aria/title；左右 padding
+    // 2) 底栏状态纯文案；无撤销按钮
     expect(vue).toContain('import-unbox-ritual__status')
-    expect(vue).toContain('AppButton')
-    expect(vue).toContain('import-unbox-ritual__undo-action')
-    expect(vue).toContain(':title="labels.undo"')
-    expect(vue).toContain(':aria-label="labels.undo"')
+    expect(vue).not.toContain('import-unbox-ritual-undo')
+    expect(vue).not.toContain('import-unbox-ritual__undo-action')
     expect(vue).not.toContain('import-unbox-ritual__count-btn')
     expect(vue).not.toContain('import-unbox-ritual__undo-btn')
     // 顶栏/底栏同 chrome token（高度+字号零跳变）；字号与导出仪式对齐 --text-parcel-meta
@@ -344,7 +328,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(failDrawerStyle!).not.toMatch(/background:\s*(?:#000|black|var\(--epr-fg\))/)
   })
 
-  it('结果文案统一底栏：成功绿·失败红；撤销已撤销 N；与 icon 上下居中；旧键已删', () => {
+  it('结果文案统一底栏：成功绿·失败红；无撤销按钮；旧键已删', () => {
     expect(meta).toContain('formatImportUnboxFooterFailLabel')
     expect(meta).toContain('failedBoth')
     expect(meta).toContain('failedDupOnly')
@@ -356,7 +340,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(vue).toContain('failFooterLabel')
     expect(vue).toContain('showFailFooter')
     expect(vue).toContain('successCountLabel')
-    expect(vue).toContain('undoneCount')
+    expect(vue).not.toContain('undoneCount')
     expect(vue).toContain('import-unbox-ritual__status--ok')
     expect(vue).toContain('import-unbox-ritual__fail-summary')
     expect(vue).toContain('import-unbox-ritual__status-sep')
@@ -372,7 +356,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(statusStyle!).toContain('var(--iur-chrome-font)')
     const titleStyle = vue.match(/\.import-unbox-ritual__title\s*\{([\s\S]*?)\}/)?.[1]
     expect(titleStyle!).toContain('var(--iur-chrome-font)')
-    // 顶栏/底栏同高同字号；文案与撤销 icon 上下居中
+    // 顶栏/底栏同高同字号；文案上下居中
     const chromePair = vue.match(
       /\.import-unbox-ritual__header,\s*\n\s*\.import-unbox-ritual__footer\s*\{([\s\S]*?)\}/
     )?.[1]
@@ -384,9 +368,6 @@ describe('ImportUnboxRitual 契约', () => {
     const countsStyle = vue.match(/\.import-unbox-ritual__counts\s*\{([\s\S]*?)\}/)?.[1]
     expect(countsStyle!).toMatch(/align-items:\s*center/)
     expect(countsStyle!).toContain('min-height: var(--iur-chrome-row)')
-    const actionsStyle = vue.match(/\.import-unbox-ritual__actions\s*\{([\s\S]*?)\}/)?.[1]
-    expect(actionsStyle!).toMatch(/align-items:\s*center/)
-    expect(actionsStyle!).toContain('min-height: var(--iur-chrome-row)')
     expect(vue).toContain('min-height: var(--iur-chrome-row)')
     // 标题前状态点：成功绿 / 有失败红 / 进行中中性；与标题同行居中
     expect(vue).toContain('titleDotTone')
@@ -411,7 +392,8 @@ describe('ImportUnboxRitual 契约', () => {
     expect(modal).toContain('import_unbox_result_failed_dup_only')
     expect(modal).toContain('import_unbox_result_failed_unrec_only')
     expect(modal).toContain('import_unbox_shelved_count')
-    expect(modal).toContain('import_unbox_undone_count')
+    expect(modal).not.toContain('import_unbox_undone_count')
+    expect(modal).not.toContain('import_unbox_undo')
     expect(modal).not.toContain('import_unbox_failed_count')
     expect(modal).not.toContain('import_confirm')
     expect(modal).not.toContain('import_unbox_title_settled_with_fails')

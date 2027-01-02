@@ -11,8 +11,6 @@ export type ImportUnboxRitualPrepareInput = {
   failedCount: number
   failures: readonly ImportFailureEntry[]
   notesCount?: number
-  /** Settings 恢复无整批撤销 */
-  showUndo?: boolean
 }
 
 export type ImportUnboxRitualHostState = {
@@ -21,7 +19,6 @@ export type ImportUnboxRitualHostState = {
   failedCount: number
   failures: ImportFailureEntry[]
   notesCount: number
-  showUndo: boolean
 }
 
 const state: Ref<ImportUnboxRitualHostState> = ref({
@@ -29,8 +26,7 @@ const state: Ref<ImportUnboxRitualHostState> = ref({
   importedCount: 0,
   failedCount: 0,
   failures: [],
-  notesCount: 0,
-  showUndo: false
+  notesCount: 0
 })
 
 /** 恢复成功后开仪式；替换既有进行中仪式。 */
@@ -40,8 +36,7 @@ export function prepareImportUnboxRitual(input: ImportUnboxRitualPrepareInput): 
     importedCount: input.importedCount,
     failedCount: input.failedCount,
     failures: [...input.failures],
-    notesCount: input.notesCount ?? 0,
-    showUndo: input.showUndo === true
+    notesCount: input.notesCount ?? 0
   }
 }
 
@@ -52,8 +47,7 @@ export function dismissImportUnboxRitual(): void {
     importedCount: 0,
     failedCount: 0,
     failures: [],
-    notesCount: 0,
-    showUndo: false
+    notesCount: 0
   }
 }
 

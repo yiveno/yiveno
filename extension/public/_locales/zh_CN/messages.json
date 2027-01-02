@@ -5076,7 +5076,7 @@
     "message": "在 Yiveno 设置中开启「自动收录 Chrome 书签」，新书签会出现在这里。"
   },
   "import_done_cancelled": {
-    "message": "已取消导入，已保留已入库的 $COUNT$ 条（可撤销整批）",
+    "message": "已取消导入，已保留已入库的 $COUNT$ 条",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5403,9 +5403,6 @@
   "import_unbox_status_cancelled": {
     "message": "已取消"
   },
-  "import_unbox_status_undone": {
-    "message": "已撤销"
-  },
   "import_unbox_title_animating": {
     "message": "正在拆箱上架"
   },
@@ -5417,54 +5414,6 @@
   },
   "import_unbox_title_cancelled": {
     "message": "已取消导入"
-  },
-  "import_unbox_title_undone": {
-    "message": "已撤销本批导入"
-  },
-  "import_unbox_undo": {
-    "message": "撤销整批"
-  },
-  "import_unbox_undone_count": {
-    "message": "已撤销 $COUNT$ 条",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
-  "import_undo": {
-    "message": "撤销本次导入"
-  },
-  "import_undo_failed": {
-    "message": "撤销未能完成，条目仍在库中。"
-  },
-  "import_undo_owner_mismatch": {
-    "message": "该批次属于本机其他账号，无法在此撤销。"
-  },
-  "import_undo_progress": {
-    "message": "正在撤销 $DONE$ / $TOTAL$",
-    "placeholders": {
-      "DONE": {
-        "content": "$1"
-      },
-      "TOTAL": {
-        "content": "$2"
-      }
-    }
-  },
-  "import_undo_progress_aria": {
-    "message": "撤销导入进度"
-  },
-  "import_undo_result": {
-    "message": "已删除 $DELETED$ 条；保留你已修改的 $RETAINED$ 条",
-    "placeholders": {
-      "DELETED": {
-        "content": "$1"
-      },
-      "RETAINED": {
-        "content": "$2"
-      }
-    }
   },
   "manual_excerpt_open_aria": {
     "message": "手动存一段文字"

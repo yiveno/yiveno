@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Vault 通用划重点文件导入：本机解析、预览核对后确认落库拆箱、批次撤销。
+ * Vault 通用划重点文件导入：本机解析、预览核对后确认落库拆箱。
  * 预览态同舞台保留封箱仪式并呈现三数与样本；新增为 0 时禁用确认并明示原因；自家 Backup 嗅探后走恢复语义。
  */
 import { computed, ref, watch } from 'vue'
@@ -52,12 +52,6 @@ const {
   importFileLabel,
   errorMessageKey,
   bookmarkHtmlCount,
-  undoResult,
-  undoPerformed,
-  undoFailed,
-  undoErrorKey,
-  undoInFlight,
-  undoProgress,
   canConfirm,
   busyLocked,
   detectedFormatLabel,
@@ -65,8 +59,7 @@ const {
   retryLastIngest,
   ingestFiles,
   confirmImport,
-  cancelImport,
-  undoLastImport
+  cancelImport
 } = useImportHighlights()
 
 const SKIP_REASON_ORDER: ImportSkipReason[] = [
@@ -227,13 +220,10 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   titleAnimatingWithFails: t('import_unbox_title_animating_with_fails'),
   titleSettled: t('import_unbox_title_settled'),
   titleCancelled: t('import_unbox_title_cancelled'),
-  titleUndone: t('import_unbox_title_undone'),
   skip: t('import_unbox_skip'),
   statusCancelled: t('import_unbox_status_cancelled'),
-  statusUndone: t('import_unbox_status_undone'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
   previewNewCount: count => t('import_unbox_preview_new_count', [count]),
-  undoneCount: count => t('import_unbox_undone_count', [count]),
   failedBoth: (total, dup, unrec) => t('import_unbox_result_failed_both', [total, dup, unrec]),
   failedDupOnly: (total, dup) => t('import_unbox_result_failed_dup_only', [total, dup]),
   failedUnrecOnly: (total, unrec) => t('import_unbox_result_failed_unrec_only', [total, unrec]),
@@ -241,13 +231,8 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   failReasonTooLargeName: t('import_unbox_fail_reason_too_large_name'),
   failTagAria: t('import_unbox_fail_tag_aria'),
   failDrawerTitle: t('import_unbox_fail_drawer_title'),
-  failDrawerClose: t('import_unbox_fail_drawer_close'),
-  undo: t('import_unbox_undo')
+  failDrawerClose: t('import_unbox_fail_drawer_close')
 }))
-
-async function handleUnboxUndo(): Promise<void> {
-  await undoLastImport()
-}
 </script>
 
 <template>
@@ -306,7 +291,7 @@ async function handleUnboxUndo(): Promise<void> {
       </template>
 
       <template v-else-if="showRitualStage">
-        <!-- 元信息条恒高：来源文件与识别格式 / 撤销结果切换零位移 -->
+        <!-- 元信息条恒高：来源文件与识别格式 / 完成提示切换零位移 -->
         <div class="import-highlights-meta" aria-live="polite">
           <div
             v-if="ritualAct === 'preview' || ritualAct === 'importing'"
@@ -324,50 +309,19 @@ async function handleUnboxUndo(): Promise<void> {
               {{ t('import_preview_format', [detectedFormatLabel]) }}
             </span>
           </div>
-          <p v-else-if="undoFailed && undoErrorKey" class="import-highlights-warn">
-            {{ t(undoErrorKey) }}
-          </p>
-          <p
-            v-else-if="undoPerformed && undoResult"
-            class="import-highlights-undo-result ui-muted-meta"
-          >
-            {{
-              t('import_undo_result', [
-                String(undoResult.deletedCount),
-                String(undoResult.retainedEditedCount)
-              ])
-            }}
-          </p>
           <p
             v-else-if="importReport?.cancelled"
-            class="import-highlights-undo-result ui-muted-meta"
+            class="import-highlights-result-note ui-muted-meta"
           >
             {{ t('import_done_cancelled', [String(importReport.importedCount)]) }}
           </p>
           <p
             v-else-if="importReport && importReport.noteOverflowCount > 0"
-            class="import-highlights-undo-result ui-muted-meta"
+            class="import-highlights-result-note ui-muted-meta"
           >
             {{ t('import_done_note_overflow', [String(importReport.noteOverflowCount)]) }}
           </p>
           <span v-else class="import-highlights-meta__spacer" aria-hidden="true">&nbsp;</span>
-        </div>
-        <div
-          v-if="undoInFlight && undoProgress.total > 0"
-          class="import-highlights-undo-progress"
-          data-testid="import-undo-progress"
-        >
-          <AppLinearProgress
-            :value="undoProgress.done / undoProgress.total"
-            :info-label="
-              t('import_undo_progress', [String(undoProgress.done), String(undoProgress.total)])
-            "
-            :aria-label="t('import_undo_progress_aria')"
-            :aria-value-text="
-              t('import_undo_progress', [String(undoProgress.done), String(undoProgress.total)])
-            "
-            :sheen="true"
-          />
         </div>
         <ImportUnboxRitual
           :act="ritualAct"
@@ -379,10 +333,6 @@ async function handleUnboxUndo(): Promise<void> {
           :existing-count="ritualExistingCount"
           :unrecognized-count="ritualUnrecognizedCount"
           :labels="unboxLabels"
-          :undone="undoPerformed"
-          :undo-failed="undoFailed"
-          :show-undo="true"
-          @undo="() => void handleUnboxUndo()"
         >
           <template #importing-overlay>
             <div class="import-highlights-progress" data-testid="import-importing-progress">
@@ -759,17 +709,7 @@ async function handleUnboxUndo(): Promise<void> {
   flex: none;
 }
 
-.import-highlights-warn {
-  margin: 0;
-  color: var(--danger);
-}
-
-.import-highlights-undo-progress {
-  flex: none;
-  width: 100%;
-}
-
-.import-highlights-undo-result {
+.import-highlights-result-note {
   margin: 0;
 }
 
