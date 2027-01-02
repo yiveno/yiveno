@@ -536,7 +536,7 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
       remoteCount: 1,
       latestUpdatedAt: '2026-03-01T00:00:00.000Z'
     })
-    replaceRemoteWithLocalItemsMock.mockRejectedValue(new Error('push_failed'))
+    pushRemoteMemoryItemsMock.mockRejectedValueOnce(new Error('push_failed'))
 
     const merged = await handleSyncMergeLocalAndRemote()
     expect(merged.ok).toBe(false)

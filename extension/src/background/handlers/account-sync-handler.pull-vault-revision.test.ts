@@ -301,7 +301,7 @@ describe('云端拉回写 IDB 后 bump 库修订', () => {
     bumpMemoryVaultRevisionMock.mockResolvedValue(1)
   })
 
-  it('双边合并 replaceOwnerItems 后 bump', async () => {
+  it('双边合并 putMany 后 bump', async () => {
     const localItem = excerpt(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       accountId,
@@ -323,7 +323,8 @@ describe('云端拉回写 IDB 后 bump 库修订', () => {
 
     const result = await handleSyncMergeLocalAndRemote()
     expect(result.ok).toBe(true)
-    expect(replaceOwnerItemsMock).toHaveBeenCalledOnce()
+    expect(putManyMock).toHaveBeenCalledOnce()
+    expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
     expect(bumpMemoryVaultRevisionMock).toHaveBeenCalledOnce()
   })
 

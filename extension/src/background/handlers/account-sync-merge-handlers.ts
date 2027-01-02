@@ -29,9 +29,9 @@ import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   fetchRemoteSyncStatus,
-  pullRemoteMemoryItems,
-  replaceRemoteWithLocalItems
+  pullRemoteMemoryItemsPage
 } from '@/infrastructure/messaging/memory-sync-api-client'
+import { pushRemoteMemoryItemsResilient } from '@/infrastructure/messaging/memory-sync-push-resilient'
 import {
   parseCloudItems,
   reportSyncDeviceWatermarkBestEffort,
@@ -45,7 +45,24 @@ import {
   resolveSyncPullFailureCode,
   shouldDiscardStaleMemorySyncWrite
 } from '@/background/handlers/account-sync-lifecycle'
+import type { MemoryPullCursor } from '@/core/identity/sync-prefs'
 
+/** align_merge 分页/分批上限（与 pull/push 单批 200 对齐，保证内存严格有界）。 */
+export const ALIGN_MERGE_BATCH_SIZE = 200
+/**
+ * 跳过无需回推的远端胜出/平局 id 集合上限；
+ * 超限时降级为幂等服务端 LWW upsert，保证极端大库下内存仍有界。
+ */
+const ALIGN_MERGE_REMOTE_SKIP_SET_MAX = 100_000
+/** 防游标死循环的页数安全阀。 */
+const ALIGN_MERGE_PAGE_GUARD_MAX = 100_000
+
+/**
+ * 本机 ∪ 云端双边对齐（分页化 · 9-102-2）：
+ * 1) 游标分页 pull 云端，逐页按 id 点查本机做 LWW 合并（含墓碑；同刻保云）并增量 putMany 落 IDB（绝不 replaceOwnerItems 整桶清空）；
+ * 2) 保留 pull 空 / 解析丢条 / merge_shrunk / shrink gate（二次 status 复核）与全链路代际校验；
+ * 3) 本地按 (updatedAt, id) 复合游标分批读取（≤200），仅本机胜出/独有摘录走既有 pushRemoteMemoryItemsResilient 分批上云（非破坏性 LWW upsert，书签永不出站）。
+ */
 export async function handleSyncMergeLocalAndRemote(
   generation?: MemorySyncGeneration,
   progress?: { alignProgressTotal: number }
@@ -55,6 +72,19 @@ export async function handleSyncMergeLocalAndRemote(
 > {
   const startedAt = flowStart('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE')
   const alignTotal = progress?.alignProgressTotal
+  let lastReportedProcessed = 0
+  const reportMonotonicProgress = async (processed: number): Promise<void> => {
+    if (alignTotal == null) {
+      return
+    }
+    const next = Math.max(
+      lastReportedProcessed,
+      Math.min(Math.max(0, Math.floor(processed)), alignTotal)
+    )
+    lastReportedProcessed = next
+    await reportAlignSegmentCheckpoint('align_merge', next, alignTotal)
+  }
+
   try {
     const [binding, profile, token] = await Promise.all([
       getAccountBinding(),
@@ -83,19 +113,114 @@ export async function handleSyncMergeLocalAndRemote(
       generation: gen,
       discardResource: 'sync_merge_remap_limit'
     })
-    const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
-      includeDeleted: true
-    })
-    // 检查点：本机枚举完成（真实步；整包 pull 前可见条）
-    if (alignTotal != null) {
-      await reportAlignSegmentCheckpoint('align_merge', localItems.length, alignTotal)
-    }
-    // pull 为对齐子步：并入 align_merge 计数，不单独 phase_only
-    const remoteRaw = await pullRemoteMemoryItems(token.accessToken)
-    const remoteParsed = parseCloudItems(remoteRaw)
 
-    // status 显示有云端数据，但 pull/Zod 解析后为空 → 禁止继续（否则会用本机 5 条盖掉云）
-    if (remoteStatus.remoteCount > 0 && remoteParsed.length === 0) {
+    // 轻量计数本机同步面与全量条目数（游标计数，不物化全表）
+    const localSyncableBeforePull = await countLocalPushCandidates({
+      accountId: binding.accountId
+    })
+    const localTotalBeforePull =
+      typeof memoryItemRepository.countByOwnerId === 'function'
+        ? await memoryItemRepository.countByOwnerId(binding.accountId, { includeDeleted: true })
+        : localSyncableBeforePull
+
+    // 阶段 1：云端游标分页 pull → 逐页按 id 点查本机做 LWW 合并并 putMany 落 IDB
+    let pullCursor: MemoryPullCursor | undefined
+    let pulledRemoteCount = 0
+    let remoteOnlyCount = 0
+    let maxRemoteUpdatedAt: string | undefined
+    let didWriteLocalIdb = false
+    const remoteWonOrTiedIds = new Set<string>()
+    let pullPageGuard = 0
+
+    for (;;) {
+      const page = await pullRemoteMemoryItemsPage(
+        token.accessToken,
+        pullCursor ? { cursor: pullCursor } : {}
+      )
+      const pageParsed = parseCloudItems(page.items)
+      if (page.items.length > 0 && pageParsed.length < page.items.length) {
+        flowFail(
+          'MemorySync',
+          'SYNC_MERGE_LOCAL_REMOTE',
+          startedAt,
+          new Error('pull_parse_dropped')
+        )
+        return {
+          ok: false,
+          errorCode: 'SYNC_MERGE_FAILED',
+          error: `pull_parse_dropped:${page.items.length - pageParsed.length}`
+        }
+      }
+
+      // ADR-017：仅摘录参与云侧并集；本机 bookmark 原地保留且永不出站
+      const pageRemote = filterCloudSyncableMemoryItems(pageParsed)
+      pulledRemoteCount += pageRemote.length
+      for (const item of pageRemote) {
+        if (maxRemoteUpdatedAt == null || item.updatedAt > maxRemoteUpdatedAt) {
+          maxRemoteUpdatedAt = item.updatedAt
+        }
+      }
+
+      if (pageRemote.length > 0) {
+        const localSlice = await loadLocalItemsByIdsForPullPage({
+          accountId: binding.accountId,
+          remoteItems: pageRemote
+        })
+        const localById = new Map(localSlice.map(item => [item.id, item]))
+        const remoteByIdPage = new Map(pageRemote.map(item => [item.id, item]))
+        const pageMerged = mergeMemoryItemsByUpdatedAt(localSlice, pageRemote, binding.accountId)
+
+        const changedLocally: MemoryItem[] = []
+        for (const item of pageMerged) {
+          const prev = localById.get(item.id)
+          const remote = remoteByIdPage.get(item.id)
+          if (!prev) {
+            remoteOnlyCount += 1
+            if (remoteWonOrTiedIds.size < ALIGN_MERGE_REMOTE_SKIP_SET_MAX) {
+              remoteWonOrTiedIds.add(item.id)
+            }
+            changedLocally.push(item)
+            continue
+          }
+          if (remote && prev.updatedAt > remote.updatedAt) {
+            // 本机严格较新：本机胜出，待阶段 2 分批推上云；仅 ownerId 需规范化时写 IDB
+            if (prev.ownerId !== binding.accountId) {
+              changedLocally.push(item)
+            }
+            continue
+          }
+          // 云端较新或同刻平局（平局保云）：云端已是胜出态，阶段 2 跳过回推
+          if (remoteWonOrTiedIds.size < ALIGN_MERGE_REMOTE_SKIP_SET_MAX) {
+            remoteWonOrTiedIds.add(item.id)
+          }
+          changedLocally.push(item)
+        }
+
+        if (changedLocally.length > 0) {
+          if (await shouldDiscardStaleMemorySyncWrite('sync_merge_idb', gen)) {
+            return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+          }
+          await memoryItemRepository.putMany(scrubMemoryItemsForPersist(changedLocally))
+          didWriteLocalIdb = true
+        }
+      }
+
+      if (pulledRemoteCount > 0) {
+        await reportMonotonicProgress(pulledRemoteCount)
+      }
+
+      if (!page.hasMore || !page.nextCursor) {
+        break
+      }
+      pullCursor = page.nextCursor
+      pullPageGuard += 1
+      if (pullPageGuard > ALIGN_MERGE_PAGE_GUARD_MAX) {
+        throw new Error('align_merge_pull_page_guard_exceeded')
+      }
+    }
+
+    // status 显示有云端数据，但 pull/Zod 解析后为空 → 禁止继续（防盖云）
+    if (remoteStatus.remoteCount > 0 && pulledRemoteCount === 0) {
       flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, new Error('pull_empty_mismatch'))
       return {
         ok: false,
@@ -103,70 +228,82 @@ export async function handleSyncMergeLocalAndRemote(
         error: 'pull_empty_mismatch'
       }
     }
-    if (remoteRaw.length > 0 && remoteParsed.length < remoteRaw.length) {
-      flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, new Error('pull_parse_dropped'))
-      return {
-        ok: false,
-        errorCode: 'SYNC_MERGE_FAILED',
-        error: `pull_parse_dropped:${remoteRaw.length - remoteParsed.length}`
-      }
-    }
 
-    // ADR-017：仅摘录参与云侧并集；本机 bookmark 保留在 merged 内但不出站
-    const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
-    // 检查点：云端 pull 完成（整包请求结束跳变；分子=本机+云侧已见上界内真实量）
-    if (alignTotal != null) {
-      await reportAlignSegmentCheckpoint(
-        'align_merge',
-        localItems.length + remoteItems.length,
-        alignTotal
-      )
-    }
-    const merged = mergeMemoryItemsByUpdatedAt(localItems, remoteItems, binding.accountId)
-    if (merged.length < remoteItems.length || merged.length < localItems.length) {
+    const unionSyncableCount = localSyncableBeforePull + remoteOnlyCount
+    if (unionSyncableCount < pulledRemoteCount || unionSyncableCount < localSyncableBeforePull) {
       flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, new Error('merge_shrunk'))
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'merge_shrunk' }
     }
-    if (alignTotal != null) {
-      await reportAlignSegmentCheckpoint('align_merge', merged.length, alignTotal)
-    }
 
-    const outbound = filterCloudSyncableMemoryItems(merged)
+    // 阶段 2 前门禁：代际校验 + shrink gate 二次 status 复核（并发条数漂移即拒绝上云）
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_replace_gate', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
-    const remoteCountBeforeReplace = (await fetchRemoteSyncStatus(token.accessToken)).remoteCount
+    const remoteCountBeforePush = (await fetchRemoteSyncStatus(token.accessToken)).remoteCount
     const shrinkGate = gateReplaceDestructiveShrink({
       remoteCountAtPull: remoteStatus.remoteCount,
-      remoteCountBeforeReplace,
-      outboundCount: outbound.length
+      remoteCountBeforeReplace: remoteCountBeforePush,
+      outboundCount: unionSyncableCount
     })
     if (!shrinkGate.proceed) {
       flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, new Error(shrinkGate.reason))
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: shrinkGate.reason }
     }
-    const result = await replaceRemoteWithLocalItems(token.accessToken, outbound, {
-      ...(shrinkGate.allowDestructiveShrink ? { allowDestructiveShrink: true } : {})
-    })
-    if (await shouldDiscardStaleMemorySyncWrite('sync_merge_idb', gen)) {
-      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+
+    // 阶段 2：本地按 (updatedAt, id) 复合游标分批读取（≤200），本机胜出/独有摘录走增量 push 分批上云
+    let readCursor: MemoryItemUpdatedAtCursor | null = null
+    let scannedLocalForPush = 0
+    let totalPushedWritten = 0
+    let pushPageGuard = 0
+
+    for (;;) {
+      const page = await readLocalPushBatchPage({
+        accountId: binding.accountId,
+        cursor: readCursor,
+        limit: ALIGN_MERGE_BATCH_SIZE
+      })
+      if (page.items.length === 0) {
+        break
+      }
+
+      const batchToPush = filterCloudSyncableMemoryItems(page.items)
+        .filter(item => !remoteWonOrTiedIds.has(item.id))
+        .map(item =>
+          item.ownerId === binding.accountId ? item : { ...item, ownerId: binding.accountId }
+        )
+
+      if (batchToPush.length > 0) {
+        if (await shouldDiscardStaleMemorySyncWrite('sync_merge_push', gen)) {
+          return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+        }
+        const batchResult = await pushRemoteMemoryItemsResilient(token.accessToken, batchToPush)
+        totalPushedWritten += batchResult.written
+      }
+
+      scannedLocalForPush += page.items.length
+      await reportMonotonicProgress(pulledRemoteCount + scannedLocalForPush)
+
+      if (!page.hasMore || !page.nextCursor) {
+        break
+      }
+      readCursor = page.nextCursor
+      pushPageGuard += 1
+      if (pushPageGuard > ALIGN_MERGE_PAGE_GUARD_MAX) {
+        throw new Error('align_merge_push_page_guard_exceeded')
+      }
     }
-    const mergedForPersist = scrubMemoryItemsForPersist(merged)
-    await memoryItemRepository.replaceOwnerItems(binding.accountId, mergedForPersist)
-    // 云端并集写回本机后 bump，可见壳（Side Panel / Vault）重探，避免卡空态
-    void bumpMemoryVaultRevision().catch(error => {
-      logger.warn('MemorySync', '库修订信号更新失败', error)
-    })
+
     if (await shouldDiscardStaleMemorySyncWrite('sync_merge_prefs', gen)) {
       return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
-    const maxRemoteUpdatedAt =
-      remoteItems.length > 0
-        ? remoteItems.reduce(
-            (max, item) => (item.updatedAt > max ? item.updatedAt : max),
-            remoteItems[0]!.updatedAt
-          )
-        : undefined
+
+    // 云端并集写回本机后 bump，可见壳（Side Panel / Vault）重探，避免卡空态
+    if (didWriteLocalIdb) {
+      void bumpMemoryVaultRevision().catch(error => {
+        logger.warn('MemorySync', '库修订信号更新失败', error)
+      })
+    }
+
     const pushClock = new Date().toISOString()
     await patchSyncPrefs({
       enabled: true,
@@ -178,13 +315,15 @@ export async function handleSyncMergeLocalAndRemote(
       await reportAlignSegmentCheckpoint('align_merge', alignTotal, alignTotal)
     }
 
+    const mergedCount = localTotalBeforePull + remoteOnlyCount
     flowOk('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, {
-      localCount: localItems.length,
-      remoteCount: remoteItems.length,
-      mergedCount: merged.length,
-      backupId: result.backupId
+      localCount: localTotalBeforePull,
+      remoteCount: pulledRemoteCount,
+      mergedCount,
+      pushedCount: totalPushedWritten,
+      backupId: ''
     })
-    return { ok: true, mergedCount: merged.length, backupId: result.backupId }
+    return { ok: true, mergedCount, backupId: '' }
   } catch (error) {
     flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, error)
     return {

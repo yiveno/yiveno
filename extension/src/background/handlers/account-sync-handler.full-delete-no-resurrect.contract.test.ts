@@ -31,10 +31,13 @@ const {
   aggregateOwnerSyncCountsMock,
   listAllByOwnerIdMock,
   listByOwnerUpdatedAfterMock,
+  getByIdMock,
+  putManyMock,
   replaceOwnerItemsMock,
   pruneConfirmedLocalTombstonesMock,
   fetchRemoteSyncStatusMock,
   pullRemoteMemoryItemsMock,
+  pushRemoteMemoryItemsResilientMock,
   replaceRemoteWithLocalItemsMock,
   reportSyncDeviceWatermarkMock,
   alignPreferenceAssetsMock,
@@ -53,10 +56,13 @@ const {
   aggregateOwnerSyncCountsMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   listByOwnerUpdatedAfterMock: vi.fn(),
+  getByIdMock: vi.fn(),
+  putManyMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
   pruneConfirmedLocalTombstonesMock: vi.fn(),
   fetchRemoteSyncStatusMock: vi.fn(),
   pullRemoteMemoryItemsMock: vi.fn(),
+  pushRemoteMemoryItemsResilientMock: vi.fn(),
   replaceRemoteWithLocalItemsMock: vi.fn(),
   reportSyncDeviceWatermarkMock: vi.fn(),
   alignPreferenceAssetsMock: vi.fn(),
@@ -160,8 +166,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     aggregateOwnerSyncCounts: aggregateOwnerSyncCountsMock,
     listAllByOwnerId: listAllByOwnerIdMock,
     listByOwnerUpdatedAfter: listByOwnerUpdatedAfterMock,
-    getById: vi.fn(async () => null),
-    putMany: vi.fn(async () => undefined),
+    getById: getByIdMock,
+    putMany: putManyMock,
     replaceOwnerItems: replaceOwnerItemsMock,
     pruneConfirmedLocalTombstones: pruneConfirmedLocalTombstonesMock
   }
@@ -197,8 +203,8 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
-  pullRemoteMemoryItemsPage: async () => ({
-    items: [],
+  pullRemoteMemoryItemsPage: async (...args: unknown[]) => ({
+    items: await pullRemoteMemoryItemsMock(...args),
     nextCursor: null,
     hasMore: false
   }),
@@ -210,11 +216,7 @@ vi.mock('@/infrastructure/messaging/memory-sync-push-resilient', () => ({
   isPushAuthLinkageFailure: () => false,
   isTransientPushFailure: () => false,
   MemorySyncPushPartialTransientError: class extends Error {},
-  pushRemoteMemoryItemsResilient: vi.fn(async () => ({
-    written: 0,
-    pushedItems: [],
-    isolated: []
-  }))
+  pushRemoteMemoryItemsResilient: pushRemoteMemoryItemsResilientMock
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -299,6 +301,15 @@ describe('handleSetSyncEnabled · 全删后重开同步防复活契约', () => {
     })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     listByOwnerUpdatedAfterMock.mockResolvedValue([])
+    getByIdMock.mockResolvedValue(null)
+    putManyMock.mockResolvedValue(undefined)
+    pushRemoteMemoryItemsResilientMock.mockImplementation(
+      async (_token: string, items: MemoryItem[]) => ({
+        written: items.length,
+        pushedItems: [...items],
+        isolated: []
+      })
+    )
     pruneConfirmedLocalTombstonesMock.mockResolvedValue({
       prunedCount: 0,
       skippedUnpushedCount: 0
@@ -346,16 +357,15 @@ describe('handleSetSyncEnabled · 全删后重开同步防复活契约', () => {
     listAllByOwnerIdMock.mockImplementation(async (ownerId: string) =>
       ownerId === ACCOUNT_ID ? localTombstones : []
     )
+    getByIdMock.mockImplementation(async (id: string, ownerId: string) => {
+      if (ownerId !== ACCOUNT_ID) return null
+      return localTombstones.find(item => item.id === id) ?? null
+    })
     fetchRemoteSyncStatusMock.mockResolvedValue({
       remoteCount: 2,
       latestUpdatedAt: '2026-11-01T00:00:00.000Z'
     })
     pullRemoteMemoryItemsMock.mockResolvedValue(remoteAlive)
-    replaceRemoteWithLocalItemsMock.mockResolvedValue({
-      backupId: 'bkp-1',
-      written: 2,
-      rejectedPurgedCount: 0
-    })
     replaceOwnerItemsMock.mockImplementation(
       async (_ownerId: string, items: MemoryItem[]) => items.length
     )
@@ -369,16 +379,16 @@ describe('handleSetSyncEnabled · 全删后重开同步防复活契约', () => {
       expect.anything()
     )
 
-    // 推上云端的全集必须是本地较新的墓碑，而非存活条目
-    expect(replaceRemoteWithLocalItemsMock).toHaveBeenCalledTimes(1)
-    const pushedToCloud = replaceRemoteWithLocalItemsMock.mock.calls[0]?.[1] as MemoryItem[]
+    // 推上云端的全集必须是本地较新的墓碑，而非存活条目（分页 push 上云，不走整包 replace）
+    expect(replaceRemoteWithLocalItemsMock).not.toHaveBeenCalled()
+    expect(pushRemoteMemoryItemsResilientMock).toHaveBeenCalled()
+    const pushedToCloud = pushRemoteMemoryItemsResilientMock.mock.calls[0]?.[1] as MemoryItem[]
     expect(pushedToCloud).toHaveLength(2)
     expect(pushedToCloud.every(item => item.deletedAt != null)).toBe(true)
 
-    // 落回本机的条目全部保持 deletedAt != null，零复活
-    expect(replaceOwnerItemsMock).toHaveBeenCalledTimes(1)
-    const persistedLocally = replaceOwnerItemsMock.mock.calls[0]?.[1] as MemoryItem[]
-    expect(persistedLocally.filter(item => item.deletedAt == null)).toHaveLength(0)
+    // 本地较新墓碑胜出：绝不将云端旧活条目写回本机复活，也不整桶 replaceOwnerItems
+    expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
+    expect(putManyMock).not.toHaveBeenCalled()
 
     // pull 成功后上报设备确认水位
     expect(reportSyncDeviceWatermarkMock).toHaveBeenCalled()

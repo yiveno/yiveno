@@ -212,6 +212,7 @@ vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
 }))
 
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
+  MEMORY_SYNC_PUSH_BATCH_SIZE: 200,
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
   pullRemoteMemoryItemsPage: async (...args: unknown[]) => ({
@@ -220,6 +221,7 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
     hasMore: false
   }),
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
+  pushRemoteMemoryItemsHttpBatch: pushRemoteMemoryItemsMock,
   replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock,
   deleteRemoteAccount: deleteRemoteAccountMock
 }))
@@ -529,25 +531,25 @@ describe('0B.2 账号隔离竞态', () => {
   })
 
   describe('对齐路径在途退登/换号', () => {
-    it('merge：云写回后换号 → 不写 IDB / prefs', async () => {
-      const cloud = defer<{ written: number; backupId: string }>()
-      replaceRemoteWithLocalItemsMock.mockReturnValueOnce(cloud.promise)
+    it('merge：云写回后换号 → 不写 prefs（且不整桶 replaceOwnerItems）', async () => {
+      const cloud = defer<{ written: number }>()
+      pushRemoteMemoryItemsMock.mockReturnValueOnce(cloud.promise)
       const remoteId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
       pullRemoteMemoryItemsMock.mockResolvedValueOnce([makeExcerpt(remoteId, accountId)])
-      // pull 与 replace 前各读一次 status；须同值，否则 gateReplaceDestructiveShrink 拒写
+      // pull 与 push 前各读一次 status；须同值，否则 gateReplaceDestructiveShrink 拒写
       fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 1 })
 
       const pending = handleSyncMergeLocalAndRemote({
         accountIdAtStart: accountId,
         epochAtStart: 0
       })
-      await vi.waitFor(() => expect(replaceRemoteWithLocalItemsMock).toHaveBeenCalled())
+      await vi.waitFor(() => expect(pushRemoteMemoryItemsMock).toHaveBeenCalled())
       bumpSessionEpoch('account_switch')
       getAccountBindingMock.mockResolvedValue({
         accountId: otherAccountId,
         boundAt: '2026-08-02T00:00:00.000Z'
       })
-      cloud.resolve({ written: 1, backupId: 'b1' })
+      cloud.resolve({ written: 1 })
       const result = await pending
       expect(result.ok).toBe(false)
       if (!result.ok) {
