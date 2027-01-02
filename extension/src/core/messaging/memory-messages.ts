@@ -1034,10 +1034,6 @@ export function parseDeleteVaultBatchSelectionChunkPayload(value: unknown) {
   return deleteVaultBatchSelectionChunkPayloadSchema.parse(value)
 }
 
-export type VaultBatchAllMatchingSelectionPayload = z.infer<
-  typeof vaultBatchAllMatchingSelectionSchema
->
-
 export function parseGetPagePreviewPayload(value: unknown) {
   return getPagePreviewPayloadSchema.parse(value)
 }

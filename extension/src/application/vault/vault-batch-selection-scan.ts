@@ -5,7 +5,6 @@
 
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import { listSelectableExcerptIds } from '@/application/vault/vault-union-page-service'
-import type { MemoryItem } from '@/core/memory/memory-item'
 import type { VaultUnionKey } from '@/core/memory/vault-union-cursor-merge'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { getMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -368,21 +367,4 @@ export async function collectVaultBatchSearchIdsByDestructiveRescan(
     }
   }
   return collected
-}
-
-/** 供测试：判断 MemoryItem 是否计入 all-matching。 */
-export function memoryItemMatchesVaultBatchSelection(
-  item: MemoryItem,
-  selection: VaultBatchScanSelection
-): boolean {
-  if (item.type !== 'text_excerpt') {
-    return false
-  }
-  if (selection.excludedIds.includes(item.id)) {
-    return false
-  }
-  if (selection.filter.filter === 'text_excerpt' && item.type !== 'text_excerpt') {
-    return false
-  }
-  return isItemWithinVaultBatchSnapshot(item, selection.snapshot)
 }

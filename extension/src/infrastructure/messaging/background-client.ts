@@ -51,8 +51,6 @@ import type {
 } from '@/core/messaging/import-messages'
 import type {
   ListMemoryItemsMessage,
-  ListSelectableExcerptIdsMessage,
-  ListSelectableExcerptIdsSuccessResponse,
   ListVaultUnionPageMessage,
   ListVaultUnionPageSuccessResponse,
   SearchVaultItemsMessage,
@@ -254,15 +252,6 @@ export async function listVaultUnionPage(
 ): Promise<ListVaultUnionPageSuccessResponse | MemoryItemErrorResponse> {
   return callBackground('LIST_VAULT_UNION_PAGE', payload) as Promise<
     ListVaultUnionPageSuccessResponse | MemoryItemErrorResponse
-  >
-}
-
-/** 全部/摘录 tab 批量全选：轻量游标分页返回活跃摘录 ID。 */
-export async function listSelectableExcerptIds(
-  payload?: ListSelectableExcerptIdsMessage['payload']
-): Promise<ListSelectableExcerptIdsSuccessResponse | MemoryItemErrorResponse> {
-  return callBackground('LIST_SELECTABLE_EXCERPT_IDS', payload) as Promise<
-    ListSelectableExcerptIdsSuccessResponse | MemoryItemErrorResponse
   >
 }
 
