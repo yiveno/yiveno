@@ -92,7 +92,6 @@ vi.mock('@/infrastructure/i18n/background-error', () => ({
   tChromeBookmarkImportError: (code: string) => code,
   tCommandsError: (code: string) => code,
   tImportError: (code: string) => code,
-  tLocalMemoryImportError: (code: string) => code,
   tSettingsError: (code: string) => code
 }))
 
