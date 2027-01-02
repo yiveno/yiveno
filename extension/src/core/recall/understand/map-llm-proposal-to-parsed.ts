@@ -126,6 +126,9 @@ const CONSTRAINT_SLOT_NOISE_TERMS = new Set([
   'watched',
   'watching',
   'watch',
+  'listened',
+  'listening',
+  'listen',
   'viewed',
   'view',
   'saw',
@@ -138,7 +141,9 @@ const CONSTRAINT_SLOT_NOISE_TERMS = new Set([
   '存',
   '存过',
   '读',
-  '读过'
+  '读过',
+  '听',
+  '听过'
 ])
 
 /** bridgeTerms 写入 Parsed 的上限（与检索侧去重后截断一致）。 */

@@ -586,6 +586,7 @@ export type AscendRelativeDeliveryOptions = {
   contentTerms?: readonly string[]
   bridgeTerms?: readonly string[]
   objectTypes?: readonly RecallObjectType[]
+  firmMediaTypes?: readonly RecallObjectType[]
   matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
   matchesObjectTypeForHardGate?: (item: MemoryItem, objectType: RecallObjectType) => boolean
   semanticSimilarityById?: ReadonlyMap<string, number>
@@ -631,8 +632,16 @@ export function buildAscendRelativeDeliveryResult(
   const relativeFloor = options?.ascendRelativeMinCosine ?? ASCEND_RELATIVE_SEMANTIC_MIN_COSINE
   const relativeLimit =
     options?.ascendRelativeDeliveryLimit ?? ASCEND_RELATIVE_SEMANTIC_DELIVERY_LIMIT
+  const firmMediaTypes = options?.firmMediaTypes ?? []
   const relativeCandidates = collapsedGroups
     .filter(match => {
+      if (
+        firmMediaTypes.length > 0 &&
+        matchesObjectTypeForHardGate &&
+        !firmMediaTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
+      ) {
+        return false
+      }
       if (!ascendCarrierTypes.some(type => itemMatchesAscendCarrier(match.item, type))) {
         return false
       }
@@ -780,6 +789,10 @@ export function buildRecallResult(
      */
     typeAnchor?: RecallObjectType
     /**
+     * 1-102-4：须前置实证硬门的 firm 媒体类型（song/video）；hedged 传空数组维持软门。
+     */
+    firmMediaTypes?: readonly RecallObjectType[]
+    /**
      * 软类型判定（通常 `memoryItemMatchesObjectType`）——佐证第四条 bridge+类型。
      */
     matchesObjectType?: (item: MemoryItem, objectType: RecallObjectType) => boolean
@@ -866,9 +879,22 @@ export function buildRecallResult(
       : undefined
   const similarityByIdForDelivery = options?.semanticSimilarityById
   // 类型代选硬约束：以 typeAnchor 为准（有锚只认锚）；无锚才回退 objectTypes
-  // 仅当上游 typeHardGateApplied；未硬切不二次硬空。
+  // 1-102-4：firm 媒体类型（song/video）在 keyword/bridge/语义各交付出口统一过实证硬门；hedged 维持软门。
   const typeAnchor = options?.typeAnchor
-  const typeConstrainedGroups =
+  const effectiveFirmMediaTypes: readonly RecallObjectType[] =
+    options?.firmMediaTypes !== undefined
+      ? options.firmMediaTypes
+      : options?.typeHardGateApplied === false
+        ? []
+        : [...new Set([...(objectTypes ?? []), ...(typeAnchor ? [typeAnchor] : [])])].filter(
+            (type): type is 'song' | 'video' => type === 'song' || type === 'video'
+          )
+  const passesFirmMediaHardGate = (match: RecallMatch): boolean =>
+    effectiveFirmMediaTypes.length === 0 ||
+    !matchesObjectTypeForHardGate ||
+    isTypeUnconfirmedMatch(match) ||
+    effectiveFirmMediaTypes.some(type => matchesObjectTypeForHardGate(match.item, type))
+  const baseTypeConstrainedGroups =
     options?.typeHardGateApplied === true && matchesObjectTypeForHardGate
       ? typeAnchor
         ? collapsedGroups.filter(
@@ -883,6 +909,10 @@ export function buildRecallResult(
             )
           : collapsedGroups
       : collapsedGroups
+  const typeConstrainedGroups =
+    effectiveFirmMediaTypes.length > 0 && matchesObjectTypeForHardGate
+      ? baseTypeConstrainedGroups.filter(passesFirmMediaHardGate)
+      : baseTypeConstrainedGroups
   // 硬佐证走 filterMatches…（候选池 df → 区分性主题词；泛词 alone 不过）
   const corroboratedGroups = hasCorroborationTerms
     ? filterMatchesByContentTermCorroboration(
@@ -1009,8 +1039,10 @@ export function buildRecallResult(
       similarityById.size > 0
     ) {
       const carrierPool = ascendCarrierTypes
-        ? collapsedGroups.filter(match =>
-            ascendCarrierTypes.some(type => itemMatchesAscendCarrier(match.item, type))
+        ? collapsedGroups.filter(
+            match =>
+              passesFirmMediaHardGate(match) &&
+              ascendCarrierTypes.some(type => itemMatchesAscendCarrier(match.item, type))
           )
         : typeConstrainedGroups
       // 纯语义出口也过类型约束；媒体锚时过滤摘录（禁复活占首）；类型代选时合格门 + 占首
@@ -1070,6 +1102,9 @@ export function buildRecallResult(
       strongSemanticItemIds.size > 0
     ) {
       const ascendStrongGroups = collapsedGroups.filter(match => {
+        if (!passesFirmMediaHardGate(match)) {
+          return false
+        }
         if (!strongSemanticItemIds.has(match.item.id)) {
           return false
         }
@@ -1106,6 +1141,7 @@ export function buildRecallResult(
       ...(contentTerms && contentTerms.length > 0 ? { contentTerms } : {}),
       ...(bridgeTerms && bridgeTerms.length > 0 ? { bridgeTerms } : {}),
       ...(objectTypes ? { objectTypes } : {}),
+      ...(effectiveFirmMediaTypes.length > 0 ? { firmMediaTypes: effectiveFirmMediaTypes } : {}),
       ...(matchesObjectType ? { matchesObjectType } : {}),
       ...(matchesObjectTypeForHardGate ? { matchesObjectTypeForHardGate } : {}),
       ...(similarityById ? { semanticSimilarityById: similarityById } : {}),

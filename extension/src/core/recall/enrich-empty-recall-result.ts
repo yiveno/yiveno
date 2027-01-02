@@ -10,6 +10,7 @@ import { itemHitsExcludeObjectTypes } from '@/core/recall/exclude-object-types'
 import { isTimeRangeHedged } from '@/core/recall/hedged-soft-gate'
 import {
   applyParsedClueScoreBoosts,
+  firmMediaHardGateTypes,
   memoryItemInTimeRange,
   memoryItemMatchesObjectType,
   memoryItemMatchesObjectTypeForHardGate,
@@ -191,6 +192,7 @@ function recoverSoftTimeTypeEvidenceDelivery(
   const applyHardGate = Boolean(
     typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, parsed)
   )
+  const firmMediaTypes = firmMediaHardGateTypes(parsed, hardGateClue)
   const delivered = buildRecallResult(result.clue, matches, {
     ...(parsed.objectTypes && parsed.objectTypes.length > 0
       ? {
@@ -199,7 +201,8 @@ function recoverSoftTimeTypeEvidenceDelivery(
         }
       : {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    ...(applyHardGate
+    ...(firmMediaTypes.length > 0 ? { firmMediaTypes } : {}),
+    ...(applyHardGate || firmMediaTypes.length > 0
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate

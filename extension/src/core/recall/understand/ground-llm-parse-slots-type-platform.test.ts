@@ -146,14 +146,12 @@ describe('groundObjectTypes · article 产品格式口语（clueOnly 仍落地�
   })
 })
 
-describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
-  it('clueOnly music 不自动补 song（防 Lyria）', () => {
-    expect(groundObjectTypes('Lyria generative music notes', undefined)).toBeUndefined()
-  })
-
-  it('LLM 提议 song + 仅 clueOnly music/track 无强曲目 → 拒绝（纠错十九 · S3）', () => {
-    expect(groundObjectTypes('background music track tip', ['song'])).toBeUndefined()
-    expect(groundObjectTypes('合成音乐引擎技术笔记', ['song'])).toBeUndefined()
+describe('groundObjectTypes · 媒体类型表面不降格内容词（1-102-4）', () => {
+  it('线索侧命中词典媒体类型表面（含 clueOnly music/音乐/track）即落地 song，与规则路径同口径', () => {
+    expect(groundObjectTypes('music I listened to', undefined)).toEqual(['song'])
+    expect(groundObjectTypes('music I listened to', ['song'])).toEqual(['song'])
+    expect(groundObjectTypes('background music track tip', ['song'])).toEqual(['song'])
+    expect(groundObjectTypes('来点音乐', undefined)).toEqual(['song'])
   })
 
   it('显式找歌仍产 song 锚', () => {
@@ -172,22 +170,24 @@ describe('groundObjectTypes · clueOnly 不强塞 / 显式找歌', () => {
     expect(parsed.typeAnchor).toBe('song')
   })
 
-  it('纯约束来点音乐仍 song 锚；合成音乐引擎 music 留 bridge', () => {
+  it('纯约束来点音乐与 LLM music I listened to 同口径产 song 并剥离同类型表面/bridge', () => {
     const pure = parseRecallClue('来点音乐')
     expect(pure.objectTypes).toEqual(['song'])
-    const engine = mapLlmProposalToParsedClue(
-      '合成音乐引擎技术笔记',
+    const mapped = mapLlmProposalToParsedClue(
+      'music I listened to',
       {
         intent: 'recall',
-        objectTypes: ['song'],
-        contentTerms: ['合成', '引擎'],
-        bridgeTerms: ['music', 'engine'],
+        objectTypes: null,
+        contentTerms: ['music'],
+        bridgeTerms: ['歌曲', '音乐', '歌单'],
         timeLabel: null
       },
       PARSE_GOLD_NOW_MS
     )
-    expect(engine.objectTypes ?? []).not.toContain('song')
-    expect(engine.bridgeTerms).toEqual(expect.arrayContaining(['music']))
+    expect(mapped.objectTypes).toEqual(['song'])
+    expect(mapped.typeAnchor).toBe('song')
+    expect(mapped.contentTerms).toEqual([])
+    expect(mapped.bridgeTerms ?? []).toEqual([])
   })
 })
 

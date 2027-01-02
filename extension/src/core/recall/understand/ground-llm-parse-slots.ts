@@ -315,17 +315,11 @@ function clueHasArticleFormatSurface(normalizedClue: string): boolean {
   )
 }
 
-/** song 的 clueOnly 歧义表面（music/音乐/track/歌曲…）；无强曲目时不得单独撑 LLM song。 */
-function clueHasOnlyClueOnlySongAmbiguousSurface(normalizedClue: string): boolean {
-  const songSurfaces = RECALL_OBJECT_TYPE_LEXICON.filter(entry => entry.value === 'song')
-  const hitAny = songSurfaces.some(entry => clueHasSurface(normalizedClue, entry.surface))
-  if (!hitAny) {
-    return false
-  }
-  const hitNonClueOnly = songSurfaces.some(
-    entry => !entry.clueOnly && clueHasSurface(normalizedClue, entry.surface)
+/** 媒体类型（song/video）在线索中是否有任意词典表面命中（含 clueOnly，如 music/音乐/歌曲/track/clip/documentary）。 */
+function clueHasMediaObjectTypeSurface(normalizedClue: string, type: 'song' | 'video'): boolean {
+  return RECALL_OBJECT_TYPE_LEXICON.some(
+    entry => entry.value === type && clueHasSurface(normalizedClue, entry.surface)
   )
-  return !hitNonClueOnly
 }
 
 /**
@@ -350,6 +344,8 @@ export function groundObjectTypes(
 
   const kept = new Set<RecallObjectType>()
   const strongSongSurface = clueImpliesSongObjectType(normalized)
+  const mediaSongSurface = clueHasMediaObjectTypeSurface(normalized, 'song')
+  const mediaVideoSurface = clueHasMediaObjectTypeSurface(normalized, 'video')
   const videoGenreSurface = clueHasVideoGenreSurface(normalized)
   const articleFormatSurface = clueHasArticleFormatSurface(normalized)
 
@@ -358,17 +354,17 @@ export function groundObjectTypes(
       continue
     }
     if (type === 'song') {
-      // 仅 clueOnly 歧义（music/音乐/track…）且无强曲目 → 拒 LLM song（合成音乐引擎）
-      if (!strongSongSurface && clueHasOnlyClueOnlySongAmbiguousSurface(normalized)) {
-        continue
-      }
-      if (hasObjectTypeSurfaceEvidence(normalized, type) || strongSongSurface) {
+      if (hasObjectTypeSurfaceEvidence(normalized, type) || strongSongSurface || mediaSongSurface) {
         kept.add(type)
       }
       continue
     }
     if (type === 'video') {
-      if (hasObjectTypeSurfaceEvidence(normalized, type) || videoGenreSurface) {
+      if (
+        hasObjectTypeSurfaceEvidence(normalized, type) ||
+        videoGenreSurface ||
+        mediaVideoSurface
+      ) {
         kept.add(type)
       }
       continue
@@ -404,6 +400,17 @@ export function groundObjectTypes(
   // page：资产 kind 表面可自动补；英文弱 page/site/link 不够
   if (!excluded.has('page') && hasStrongPageEvidence(normalized)) {
     kept.add('page')
+  }
+
+  // 1-102-4：媒体类型（song/video）词典表面（含 clueOnly，如 music/音乐/歌曲/track/clip）命中且无否定 → 确定性保留 firm objectTypes
+  for (const mediaType of ['song', 'video'] as const) {
+    if (
+      !excluded.has(mediaType) &&
+      !clueExcludesObjectType(normalized, mediaType) &&
+      clueHasMediaObjectTypeSurface(normalized, mediaType)
+    ) {
+      kept.add(mediaType)
+    }
   }
 
   // 隐式 song 表面：词典未列「情歌」等时仍补全（与 reinforce 同口径）
@@ -484,6 +491,9 @@ const BRIDGE_PROMOTE_INTENT_VERB_BLOCKLIST = new Set([
   'watched',
   'watching',
   'watch',
+  'listened',
+  'listening',
+  'listen',
   'viewed',
   'view',
   'saw',
@@ -502,54 +512,10 @@ const BRIDGE_PROMOTE_INTENT_VERB_BLOCKLIST = new Set([
   '存',
   '存过',
   '读',
-  '读过'
+  '读过',
+  '听',
+  '听过'
 ])
-
-/**
- * 类型表面 → 仅当本轮已消费对应 objectTypes 时丢弃（不升 content、不留 bridge）。
- * 未消费的 music/code 等留 bridgeTerms、不升 content（检索桥保留、硬佐证不抬）。
- * 子体裁词（电影/纪录片/movie/documentary…）由 {@link preserveVideoGenreContentTerms} 单独保留，不在此表。
- */
-const BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE: Readonly<
-  Record<RecallObjectType, readonly string[]>
-> = {
-  video: ['video', 'videos', 'youtube', '视频'],
-  song: ['song', 'songs', 'music', '歌曲', '音乐'],
-  article: ['article', 'articles', '文章'],
-  poem: ['poem', '诗歌'],
-  page: ['page'],
-  bookmark: ['bookmark'],
-  quote: ['quote'],
-  code: ['code'],
-  command: ['command'],
-  password: ['password']
-}
-
-const ALL_BRIDGE_PROMOTE_TYPE_SURFACES = new Set(
-  Object.values(BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE).flatMap(surfaces =>
-    surfaces.map(surface => normalizeRecallText(surface)).filter(Boolean)
-  )
-)
-
-/** 类型表面是否对应本轮已消费 objectTypes。 */
-function isConsumedObjectTypeSurface(
-  normalizedTerm: string,
-  consumedObjectTypes: readonly RecallObjectType[] | undefined
-): boolean {
-  if (!consumedObjectTypes || consumedObjectTypes.length === 0) {
-    return false
-  }
-  for (const type of consumedObjectTypes) {
-    const surfaces = BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE[type]
-    if (!surfaces) {
-      continue
-    }
-    if (surfaces.some(surface => normalizeRecallText(surface) === normalizedTerm)) {
-      return true
-    }
-  }
-  return false
-}
 
 /** video 子体裁表面：线索点名电影/纪录片/movie/film/documentary 时保留进 content（不进 strip 黑名单终点）。 */
 export const VIDEO_GENRE_CONTENT_SURFACES = [
@@ -563,6 +529,55 @@ export const VIDEO_GENRE_CONTENT_SURFACES = [
   'documentary',
   'documentaries'
 ] as const
+
+const VIDEO_GENRE_CONTENT_SURFACE_SET = new Set(
+  VIDEO_GENRE_CONTENT_SURFACES.map(surface => normalizeRecallText(surface)).filter(Boolean)
+)
+
+/**
+ * 类型表面（直接派生自单源 RECALL_OBJECT_TYPE_LEXICON，不复制词表）：
+ * 仅当本轮已消费对应 objectTypes 时丢弃（不升 content、不留 bridge）。
+ * 未消费类型表面留 bridgeTerms、不升 content；video 子体裁词由 {@link preserveVideoGenreContentTerms} 单独保留。
+ */
+const BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE: ReadonlyMap<
+  RecallObjectType,
+  ReadonlySet<string>
+> = (() => {
+  const byType = new Map<RecallObjectType, Set<string>>()
+  for (const entry of RECALL_OBJECT_TYPE_LEXICON) {
+    const normalized = normalizeRecallText(entry.surface)
+    if (!normalized || VIDEO_GENRE_CONTENT_SURFACE_SET.has(normalized)) {
+      continue
+    }
+    let bucket = byType.get(entry.value)
+    if (!bucket) {
+      bucket = new Set<string>()
+      byType.set(entry.value, bucket)
+    }
+    bucket.add(normalized)
+  }
+  return byType
+})()
+
+const ALL_BRIDGE_PROMOTE_TYPE_SURFACES = new Set<string>(
+  [...BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE.values()].flatMap(set => [...set])
+)
+
+/** 类型表面是否对应本轮已消费 objectTypes。 */
+function isConsumedObjectTypeSurface(
+  normalizedTerm: string,
+  consumedObjectTypes: readonly RecallObjectType[] | undefined
+): boolean {
+  if (!consumedObjectTypes || consumedObjectTypes.length === 0) {
+    return false
+  }
+  for (const type of consumedObjectTypes) {
+    if (BRIDGE_PROMOTE_TYPE_SURFACES_BY_OBJECT_TYPE.get(type)?.has(normalizedTerm)) {
+      return true
+    }
+  }
+  return false
+}
 
 /**
  * objectTypes 含 video 且线索含电影/纪录片类子体裁词时：
@@ -718,8 +733,12 @@ export function stripGroundedSurfacesFromTerms(
 
   if (input.objectTypes) {
     for (const type of input.objectTypes) {
+      const stripAllMediaSurfaces = type === 'song' || type === 'video'
       for (const entry of RECALL_OBJECT_TYPE_LEXICON) {
-        if (entry.value === type && clueHasSurface(normalizedClue, entry.surface)) {
+        if (
+          entry.value === type &&
+          (stripAllMediaSurfaces || clueHasSurface(normalizedClue, entry.surface))
+        ) {
           addSurfaceTokens(entry.surface)
         }
       }
@@ -773,6 +792,9 @@ export function stripGroundedSurfacesFromTerms(
     'watched',
     'watching',
     'watch',
+    'listened',
+    'listening',
+    'listen',
     'viewed',
     'view',
     'saw',
@@ -792,6 +814,8 @@ export function stripGroundedSurfacesFromTerms(
     '存过',
     '读',
     '读过',
+    '听',
+    '听过',
     '那个',
     '这个',
     '帮我找',

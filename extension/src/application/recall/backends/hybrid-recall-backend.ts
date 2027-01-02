@@ -129,8 +129,9 @@ import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import {
   applyParsedClueScoreBoosts,
   buildFilterClueFromParsed,
+  filterMatchesByFirmTypeHardGate,
   filterMatchesByParsedTimeRange,
-  filterMatchesByTypeAnchor,
+  firmMediaHardGateTypes,
   injectTopic,
   memoryItemMatchesObjectType,
   memoryItemMatchesObjectTypeForHardGate,
@@ -530,6 +531,7 @@ async function finalizeKeywordResult(
   const applyHardGate = Boolean(
     typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, effectiveParsed)
   )
+  const firmMediaTypes = firmMediaHardGateTypes(effectiveParsed, hardGateClue)
   const keywordBuilt = buildRecallResult(displayClue, withConditionBoosts, {
     contentTerms: deliveryCorroboration.contentTerms,
     ...(deliveryCorroboration.bridgeTerms.length > 0
@@ -538,8 +540,11 @@ async function finalizeKeywordResult(
     ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {}),
     ...(objectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    // J6：升维时即使去锚也须透传硬门判定器，供载体过滤回落
-    ...(applyHardGate || effectiveParsed.dialogOperators?.includes('ascend_widen')
+    ...(firmMediaTypes.length > 0 ? { firmMediaTypes } : {}),
+    // J6 / 1-102-4：升维或 firm 媒体类型时即使去锚也须透传硬门判定器，供载体过滤回落
+    ...(applyHardGate ||
+    firmMediaTypes.length > 0 ||
+    effectiveParsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
@@ -1416,11 +1421,22 @@ export async function fuseHybridMatches(input: {
     typeAnchorForSemantic &&
     shouldApplyTypeHardGate(typeAnchorForSemantic, hardGateClueForSemantic, input.parsed)
   )
+  const firmMediaForSemantic = firmMediaHardGateTypes(input.parsed, hardGateClueForSemantic)
+  const preferTypesForSemantic = [
+    ...new Set([
+      ...(applyHardGateForSemantic && typeAnchorForSemantic ? [typeAnchorForSemantic] : []),
+      ...firmMediaForSemantic
+    ])
+  ]
   const typePreferIds =
-    applyHardGateForSemantic && typeAnchorForSemantic
+    preferTypesForSemantic.length > 0
       ? new Set(
           input.items
-            .filter(item => memoryItemMatchesObjectTypeForHardGate(item, typeAnchorForSemantic))
+            .filter(item =>
+              preferTypesForSemantic.some(type =>
+                memoryItemMatchesObjectTypeForHardGate(item, type)
+              )
+            )
             .map(item => item.id)
         )
       : undefined
@@ -1604,11 +1620,9 @@ export async function fuseHybridMatches(input: {
   const applyHardGate = Boolean(
     typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, effectiveParsed)
   )
-  afterPairs = filterMatchesByTypeAnchor(afterPairs, typeAnchor, {
-    clue: hardGateClue,
-    parsed: effectiveParsed
-  })
-  if (applyHardGate && afterPairs.length === 0) {
+  const firmMediaTypes = firmMediaHardGateTypes(effectiveParsed, hardGateClue)
+  afterPairs = filterMatchesByFirmTypeHardGate(afterPairs, effectiveParsed, hardGateClue)
+  if ((applyHardGate || firmMediaTypes.length > 0) && afterPairs.length === 0) {
     input.trace('info', 'Hybrid：类型硬门空集，诚实弃答', { typeAnchor })
     // 枚举新增：类型硬门空集仍须留可读 hybrid 观测
     recordHybridAbortObservation({
@@ -1692,10 +1706,7 @@ export async function fuseHybridMatches(input: {
       effectiveParsed.excludeObjectTypes,
       memoryItemMatchesObjectType
     )
-    ascendBackfill = filterMatchesByTypeAnchor(ascendBackfill, typeAnchor, {
-      clue: hardGateClue,
-      parsed: effectiveParsed
-    })
+    ascendBackfill = filterMatchesByFirmTypeHardGate(ascendBackfill, effectiveParsed, hardGateClue)
     ascendBackfill = filterMatchesByParsedTimeRange(ascendBackfill, effectiveParsed, fuseNowMs)
     ascendBackfill = applyPageContextToMatches(ascendBackfill, {
       pageContextMode: input.pageContextMode ?? 'none',
@@ -1726,7 +1737,8 @@ export async function fuseHybridMatches(input: {
       ? { bridgeTerms: deliveryCorroboration.bridgeTerms }
       : {}),
     ...(objectTypeOpts ?? {}),
-    ...(applyHardGate || ascendWidenActive
+    ...(firmMediaTypes.length > 0 ? { firmMediaTypes } : {}),
+    ...(applyHardGate || firmMediaTypes.length > 0 || ascendWidenActive
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     semanticSimilarityById: fullCosineById,

@@ -812,6 +812,47 @@ export function filterMatchesByTypeAnchor(
 }
 
 /**
+ * 1-102-4：提取本轮须前置实证硬门的 firm 媒体类型（song/video；hedged 类型维持软门不入列）。
+ */
+export function firmMediaHardGateTypes(parsed: ParsedRecallClue, clue: string): RecallObjectType[] {
+  const effectiveClue = parsed.raw || clue
+  const candidates = new Set<RecallObjectType>()
+  for (const type of parsed.objectTypes ?? []) {
+    if (type === 'song' || type === 'video') {
+      candidates.add(type)
+    }
+  }
+  if (parsed.typeAnchor === 'song' || parsed.typeAnchor === 'video') {
+    candidates.add(parsed.typeAnchor)
+  }
+  return [...candidates].filter(type => shouldApplyTypeHardGate(type, effectiveClue, parsed))
+}
+
+/**
+ * 1-102-4：统一类型硬门过滤（typeAnchor 硬门 + firm 媒体类型 song/video 实证硬门前置）。
+ */
+export function filterMatchesByFirmTypeHardGate(
+  matches: readonly RecallMatch[],
+  parsed: ParsedRecallClue,
+  clue: string
+): RecallMatch[] {
+  const effectiveClue = parsed.raw || clue
+  const afterAnchor = filterMatchesByTypeAnchor(matches, parsed.typeAnchor, {
+    clue: effectiveClue,
+    parsed
+  })
+  const firmMedia = firmMediaHardGateTypes(parsed, effectiveClue)
+  if (firmMedia.length === 0) {
+    return afterAnchor
+  }
+  return afterAnchor.filter(
+    match =>
+      match.matchedFields.includes(RECALL_TYPE_UNCONFIRMED_FIELD) ||
+      firmMedia.some(type => memoryItemMatchesObjectTypeForHardGate(match.item, type))
+  )
+}
+
+/**
  * 无内容词 + 时间/刚存/类型约束：按近因列邻域，禁止把虚词当关键词扫库。
  * 产品：用户忘了标题才开口；「just saved」「recently collected bookmark」均须出邻域。
  *
@@ -1201,15 +1242,18 @@ function buildConstraintDeliveryOptions(
 ): {
   typeAnchor?: RecallObjectType
   objectTypes?: readonly RecallObjectType[]
+  firmMediaTypes?: readonly RecallObjectType[]
   matchesObjectType?: typeof memoryItemMatchesObjectType
   matchesObjectTypeForHardGate?: typeof memoryItemMatchesObjectTypeForHardGate
   typeHardGateApplied: boolean
   ascendWiden?: boolean
 } {
+  const effectiveClue = parsed.raw || rawClue
   const typeAnchor = parsed.typeAnchor
   const applyHardGate = Boolean(
-    typeAnchor && shouldApplyTypeHardGate(typeAnchor, parsed.raw || rawClue, parsed)
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, effectiveClue, parsed)
   )
+  const firmMediaTypes = firmMediaHardGateTypes(parsed, effectiveClue)
   return {
     ...(typeAnchor ? { typeAnchor } : {}),
     ...(parsed.objectTypes && parsed.objectTypes.length > 0
@@ -1218,8 +1262,11 @@ function buildConstraintDeliveryOptions(
           matchesObjectType: memoryItemMatchesObjectType
         }
       : {}),
-    // J6：升维时即使去锚也须透传硬门判定器
-    ...(applyHardGate || parsed.dialogOperators?.includes('ascend_widen')
+    ...(firmMediaTypes.length > 0 ? { firmMediaTypes } : {}),
+    // J6 / 1-102-4：升维或 firm 媒体类型时即使去锚也须透传硬门判定器
+    ...(applyHardGate ||
+    firmMediaTypes.length > 0 ||
+    parsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
@@ -1484,15 +1531,14 @@ export function recallByKeywordWithParsedClue(
 
   // 类型硬门：属性词弱匹配不得跨类型凑数；空集 → 诚实 no_match；hedged 关硬门
   const typeAnchor = effectiveParsed.typeAnchor ?? parsed.typeAnchor
+  const hardGateClue = effectiveParsed.raw || raw
   const applyHardGate = Boolean(
-    typeAnchor && shouldApplyTypeHardGate(typeAnchor, effectiveParsed.raw || raw, effectiveParsed)
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue, effectiveParsed)
   )
-  rescored = filterMatchesByTypeAnchor(rescored, typeAnchor, {
-    clue: effectiveParsed.raw || raw,
-    parsed: effectiveParsed
-  })
+  const firmMediaTypes = firmMediaHardGateTypes(effectiveParsed, hardGateClue)
+  rescored = filterMatchesByFirmTypeHardGate(rescored, effectiveParsed, hardGateClue)
 
-  if (applyHardGate && rescored.length === 0) {
+  if ((applyHardGate || firmMediaTypes.length > 0) && rescored.length === 0) {
     return injectTopic(
       {
         outcome: 'no_match',
@@ -1537,8 +1583,11 @@ export function recallByKeywordWithParsedClue(
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {}),
     ...(deliveryObjectTypeOpts ?? {}),
     ...(typeAnchor ? { typeAnchor } : {}),
-    // J6：升维时即使去锚也须透传硬门判定器
-    ...(applyHardGate || parsed.dialogOperators?.includes('ascend_widen')
+    ...(firmMediaTypes.length > 0 ? { firmMediaTypes } : {}),
+    // J6 / 1-102-4：升维或 firm 媒体类型时即使去锚也须透传硬门判定器
+    ...(applyHardGate ||
+    firmMediaTypes.length > 0 ||
+    parsed.dialogOperators?.includes('ascend_widen')
       ? { matchesObjectTypeForHardGate: memoryItemMatchesObjectTypeForHardGate }
       : {}),
     typeHardGateApplied: applyHardGate,
