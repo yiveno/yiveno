@@ -223,7 +223,6 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
   skip: t('import_unbox_skip'),
   statusCancelled: t('import_unbox_status_cancelled'),
   shelvedCount: count => t('import_unbox_shelved_count', [count]),
-  previewNewCount: count => t('import_unbox_preview_new_count', [count]),
   failedBoth: (total, dup, unrec) => t('import_unbox_result_failed_both', [total, dup, unrec]),
   failedDupOnly: (total, dup) => t('import_unbox_result_failed_dup_only', [total, dup]),
   failedUnrecOnly: (total, unrec) => t('import_unbox_result_failed_unrec_only', [total, unrec]),
@@ -291,16 +290,12 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
       </template>
 
       <template v-else-if="showRitualStage">
-        <!-- 元信息条恒高：来源文件与识别格式 / 完成提示切换零位移 -->
+        <!-- 元信息条恒高：导入中来源格式 / 完成提示切换零位移（预览态来源文件归信息卡内常显） -->
         <div class="import-highlights-meta" aria-live="polite">
-          <div
-            v-if="ritualAct === 'preview' || ritualAct === 'importing'"
-            class="import-highlights-preview-meta"
-          >
+          <div v-if="ritualAct === 'importing'" class="import-highlights-preview-meta">
             <span
               v-if="importFileLabel"
               class="import-highlights-source-file"
-              data-testid="import-preview-source-file"
               :title="importFileLabel"
             >
               {{ t('import_preview_source_file', [importFileLabel]) }}
@@ -378,21 +373,44 @@ const unboxLabels = computed<ImportUnboxRitualLabels>(() => ({
           </template>
         </ImportUnboxRitual>
 
-        <!-- 预览判断信息区：置于拆箱仪式下方，舞台内滚动不挤占动画主体 -->
+        <!-- 预览判断信息区：置于拆箱仪式下方，舞台内滚动不挤占动画主体；来源文件常显于卡片顶部 -->
         <section
           v-if="previewSummary"
           class="import-highlights-preview-panel"
           data-testid="import-preview-panel"
           :aria-label="t('import_preview_stats_aria')"
         >
-          <ul class="import-highlights-preview-stats" data-testid="import-preview-stats">
+          <div class="import-highlights-preview-meta">
+            <span
+              v-if="importFileLabel"
+              class="import-highlights-source-file"
+              data-testid="import-preview-source-file"
+              :title="importFileLabel"
+            >
+              {{ t('import_preview_source_file', [importFileLabel]) }}
+            </span>
+            <span class="import-highlights-format">
+              {{ t('import_preview_format', [detectedFormatLabel]) }}
+            </span>
+          </div>
+          <ul
+            v-if="
+              previewSummary.newCount > 0 ||
+              previewSummary.vaultDuplicateCount > 0 ||
+              previewSummary.withinBatchAndFailureCount > 0
+            "
+            class="import-highlights-preview-stats"
+            data-testid="import-preview-stats"
+          >
             <li
+              v-if="previewSummary.newCount > 0"
               class="import-highlights-preview-stat import-highlights-preview-stat--new"
               data-testid="import-preview-stat-new"
             >
               {{ t('import_preview_count_new', [String(previewSummary.newCount)]) }}
             </li>
             <li
+              v-if="previewSummary.vaultDuplicateCount > 0"
               class="import-highlights-preview-stat"
               data-testid="import-preview-stat-vault-duplicate"
             >

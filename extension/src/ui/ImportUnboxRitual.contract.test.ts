@@ -34,7 +34,7 @@ describe('ImportUnboxRitual 契约', () => {
   it('同容器：预览封箱 + 完成拆箱；预览判断信息与确认/放弃归弹窗外层；箱下无面单标签', () => {
     expect(modal).toContain('ImportUnboxRitual')
     expect(modal).toContain(':act="ritualAct"')
-    expect(modal).toContain("ritualAct === 'preview'")
+    expect(modal).toContain("return 'preview'")
     expect(modal).toContain('import-preview-panel')
     expect(modal).toContain('import-preview-stats')
     expect(modal).toContain('import-preview-samples')
@@ -249,7 +249,7 @@ describe('ImportUnboxRitual 契约', () => {
     expect(modal).toContain('--import-highlights-stage-height')
     expect(modal).toContain("phase === 'idle'")
     expect(modal).toContain('showRitualStage')
-    expect(modal).toContain("ritualAct === 'preview'")
+    expect(modal).toContain("return 'preview'")
     expect(modal).toContain("phase.value === 'done'")
     expect(modal).not.toContain('import-highlights-actions')
     expect(modal).toContain('<template v-if="previewSummary" #actions>')
@@ -397,5 +397,55 @@ describe('ImportUnboxRitual 契约', () => {
     expect(modal).not.toContain('import_unbox_failed_count')
     expect(modal).not.toContain('import_confirm')
     expect(modal).not.toContain('import_unbox_title_settled_with_fails')
+  })
+
+  it('预览态数量去重且仅出现两处（信息卡 + 确认钮）、来源文件归信息卡常显、全站文案无上架', () => {
+    // 1) 舞台下预览态底栏已移除：不再出现「待导入 N 条」第三处重复计数
+    expect(vue).toContain('<footer v-if="!isPreview" class="import-unbox-ritual__footer">')
+    expect(vue).not.toContain('previewNewCount')
+    expect(meta).not.toContain('previewNewCount')
+    expect(modal).not.toContain('import_unbox_preview_new_count')
+    expect(modal).not.toContain('previewNewCount')
+
+    // 2) 预览态导入数量仅在两处呈现：信息卡新增项 + 底部确认钮；且信息卡三数零值不渲染
+    const previewCountRenderInterpolations =
+      modal.match(/t\(\s*'(?:import_preview_count_new|import_preview_confirm)'/g) ?? []
+    expect(previewCountRenderInterpolations).toHaveLength(2)
+    expect(modal).toContain('v-if="previewSummary.newCount > 0"')
+    expect(modal).toContain('v-if="previewSummary.vaultDuplicateCount > 0"')
+    expect(modal).toContain('v-if="previewSummary.withinBatchAndFailureCount > 0"')
+
+    // 3) 来源文件名归入预览信息卡内常显（不被上方舞台滚动挤出视口）
+    const previewPanelBlock =
+      modal.match(/data-testid="import-preview-panel"[\s\S]*?<\/section>/)?.[0] ?? ''
+    expect(previewPanelBlock).toContain('data-testid="import-preview-source-file"')
+    expect(previewPanelBlock).toContain('import_preview_source_file')
+
+    // 4) 全站用户可见文案统一「导入」口径，零「上架」与零「shelve/shelved/shelving」
+    const zhMessages = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, '../../public/_locales/zh_CN/messages.json'),
+        'utf8'
+      )
+    ) as Record<string, { message: string }>
+    const enMessages = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../../public/_locales/en/messages.json'), 'utf8')
+    ) as Record<string, { message: string }>
+    const zhShelfHits = Object.entries(zhMessages).filter(([, v]) => v.message.includes('上架'))
+    const enShelfHits = Object.entries(enMessages).filter(([, v]) =>
+      /\bshelv(?:e|ed|ing)\b/i.test(v.message)
+    )
+    expect(zhShelfHits).toEqual([])
+    expect(enShelfHits).toEqual([])
+    expect(zhMessages.import_unbox_shelved_count?.message).toBe('成功导入 $COUNT$ 条')
+    expect(enMessages.import_unbox_shelved_count?.message).toBe('Imported $COUNT$')
+    expect(zhMessages.import_unbox_title_settled?.message).toBe('已导入至重点本')
+    expect(enMessages.import_unbox_title_settled?.message).toBe('Imported to Highlights')
+    expect(zhMessages.import_unbox_title_animating?.message).toBe('正在导入')
+    expect(enMessages.import_unbox_title_animating?.message).toBe('Importing')
+    expect(zhMessages.import_unbox_title_preview?.message).toBe('准备导入')
+    expect(enMessages.import_unbox_title_preview?.message).toBe('Ready to import')
+    expect(zhMessages.import_unbox_preview_new_count).toBeUndefined()
+    expect(enMessages.import_unbox_preview_new_count).toBeUndefined()
   })
 })

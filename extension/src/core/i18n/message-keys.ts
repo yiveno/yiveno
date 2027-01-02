@@ -503,7 +503,6 @@ export const MESSAGE_KEYS = [
   'import_unbox_fail_reason_empty_name',
   'import_unbox_fail_reason_too_large_name',
   'import_unbox_notes_count',
-  'import_unbox_preview_new_count',
   'import_unbox_region_aria',
   'import_unbox_shelved_count',
   'import_unbox_skip',

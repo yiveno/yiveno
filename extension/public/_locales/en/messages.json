@@ -5303,14 +5303,6 @@
   "import_preview_stats_aria": {
     "message": "Import preview counts"
   },
-  "import_unbox_preview_new_count": {
-    "message": "$COUNT$ ready to import",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
   "import_skip_attachment": {
     "message": "Attachments skipped: $COUNT$",
     "placeholders": {
@@ -5399,10 +5391,10 @@
     "message": "Too large"
   },
   "import_unbox_region_aria": {
-    "message": "Import unbox and shelf result"
+    "message": "Import result"
   },
   "import_unbox_shelved_count": {
-    "message": "Shelved $COUNT$",
+    "message": "Imported $COUNT$",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5413,19 +5405,19 @@
     "message": "Skip animation"
   },
   "import_unbox_stage_aria": {
-    "message": "Animation of unboxing a carton and shelving highlight cards into the Highlights shelf"
+    "message": "Animation of unboxing a carton and importing highlight cards into the Highlights shelf"
   },
   "import_unbox_status_cancelled": {
     "message": "Cancelled"
   },
   "import_unbox_title_animating": {
-    "message": "Unboxing and shelving"
+    "message": "Importing"
   },
   "import_unbox_title_animating_with_fails": {
-    "message": "Unboxing and shelving (some not imported)"
+    "message": "Importing (some not imported)"
   },
   "import_unbox_title_settled": {
-    "message": "Shelved to Highlights"
+    "message": "Imported to Highlights"
   },
   "import_unbox_title_cancelled": {
     "message": "Import cancelled"
@@ -6444,7 +6436,7 @@
     }
   },
   "import_unbox_title_preview": {
-    "message": "Ready to unbox"
+    "message": "Ready to import"
   },
   "import_unbox_result_failed_both": {
     "message": "Failed $TOTAL$ (duplicates: $DUP$, unrecognized: $UNREC$)",

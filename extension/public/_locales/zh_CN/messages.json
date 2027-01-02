@@ -5301,14 +5301,6 @@
   "import_preview_stats_aria": {
     "message": "导入预览计数"
   },
-  "import_unbox_preview_new_count": {
-    "message": "待导入 $COUNT$ 条",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
-  },
   "import_skip_attachment": {
     "message": "附件跳过：$COUNT$",
     "placeholders": {
@@ -5397,10 +5389,10 @@
     "message": "超长"
   },
   "import_unbox_region_aria": {
-    "message": "导入拆箱上架结果"
+    "message": "导入结果"
   },
   "import_unbox_shelved_count": {
-    "message": "成功上架 $COUNT$ 条",
+    "message": "成功导入 $COUNT$ 条",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -5411,19 +5403,19 @@
     "message": "跳过动画"
   },
   "import_unbox_stage_aria": {
-    "message": "搬家纸箱拆箱并将划重点卡片逐格上架到右侧重点本书架的动画"
+    "message": "搬家纸箱拆箱并将划重点卡片逐格导入到右侧重点本书架的动画"
   },
   "import_unbox_status_cancelled": {
     "message": "已取消"
   },
   "import_unbox_title_animating": {
-    "message": "正在拆箱上架"
+    "message": "正在导入"
   },
   "import_unbox_title_animating_with_fails": {
-    "message": "正在拆箱上架（含未导入件）"
+    "message": "正在导入（含未导入项）"
   },
   "import_unbox_title_settled": {
-    "message": "已上架至重点本"
+    "message": "已导入至重点本"
   },
   "import_unbox_title_cancelled": {
     "message": "已取消导入"
@@ -6442,7 +6434,7 @@
     }
   },
   "import_unbox_title_preview": {
-    "message": "待拆箱上架"
+    "message": "准备导入"
   },
   "import_unbox_result_failed_both": {
     "message": "失败 $TOTAL$ 条（重复 $DUP$、无法识别 $UNREC$）",

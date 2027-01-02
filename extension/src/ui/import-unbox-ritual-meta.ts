@@ -19,10 +19,8 @@ export type ImportUnboxRitualLabels = {
   skip: string
   /** 已取消态右上徽标（可选） */
   statusCancelled?: string
-  /** 底栏成功：成功上架 N 条（全态同口径） */
+  /** 底栏成功：成功导入 N 条 */
   shelvedCount: (count: string) => string
-  /** 预览态底栏可选文案：待导入 N 条（缺省回退 shelvedCount） */
-  previewNewCount?: (count: string) => string
   /** 底栏失败：失败 M 条（重复 X、无法识别 Y）；或仅其一 */
   failedBoth: (total: string, dup: string, unrec: string) => string
   failedDupOnly: (total: string, dup: string) => string

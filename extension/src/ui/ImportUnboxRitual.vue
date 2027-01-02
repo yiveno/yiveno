@@ -218,18 +218,12 @@ const activeTitle = computed(() => {
       ? props.labels.titleAnimatingWithFails
       : props.labels.titleAnimating
   }
-  // 完成态标题只留「已上架至重点本」；失败明细走底栏/失败摞，不改标题
+  // 完成态标题只留「已导入至重点本」；失败明细走底栏/失败摞，不改标题
   return props.labels.titleSettled
 })
 
-/** 底栏成功行：预览用新增数；结果用已上架数 */
-const successCountLabel = computed(() => {
-  if (isPreview.value && props.labels.previewNewCount) {
-    return props.labels.previewNewCount(String(props.newCount))
-  }
-  const n = isPreview.value ? props.newCount : props.importedCount
-  return props.labels.shelvedCount(String(n))
-})
+/** 底栏成功行：结果态展示成功导入数（预览态无底栏，由外层信息卡呈三数） */
+const successCountLabel = computed(() => props.labels.shelvedCount(String(props.importedCount)))
 
 const notesBtnLabel = computed(() => {
   const fn = props.labels.notesCount
@@ -872,7 +866,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <footer class="import-unbox-ritual__footer">
+    <footer v-if="!isPreview" class="import-unbox-ritual__footer">
       <template v-if="isImporting">
         <slot name="importing-footer" />
       </template>
